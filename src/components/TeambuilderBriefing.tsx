@@ -42,6 +42,7 @@ import {
   getSpeciesKey,
 } from '../engine/learnsetService';
 import { applyBabyOrDevNatDexFallback } from '../engine/formatFallback';
+import { resolveProtagonistCharId } from '../engine/playerProfile';
 import { getRivalName } from '../engine/rivalName';
 import {
   applyChapterProgressionToPaste,
@@ -654,8 +655,11 @@ export const TeambuilderBriefing: React.FC<TeambuilderBriefingProps> = ({
                   >
                     <CharacterPortrait
                       charId={
-                        isBabyMode && config.playerCharId === 'prince'
-                          ? 'prince_baby'
+                        config.playerCharId === 'prince'
+                          ? resolveProtagonistCharId(
+                              profile,
+                              isBabyMode ? 'baby' : profile.defaultDifficulty
+                            )
                           : config.playerCharId
                       }
                       variant="bust"

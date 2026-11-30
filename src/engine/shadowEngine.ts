@@ -636,6 +636,32 @@ export const SHADOW_MOVES_CATALOG: ShadowMoveDefinition[] = [
       secondary: null,
     },
   },
+  {
+    id: 'shadowaegis',
+    name: 'Shadow Aegis',
+    num: 9024,
+    basePower: 0,
+    accuracy: true,
+    category: 'Status',
+    pp: 5,
+    priority: 0,
+    target: 'self',
+    type: 'Shadow',
+    isOriginalClassic: false,
+    shortDesc:
+      'Égida Corrupta (Zamazenta Oscuro): eleva +6 Def y sacrifica -6 Def. Esp. en un solo turno para blindar Body Press.',
+    dexData: {
+      flags: { snatch: 1 },
+      boosts: { def: 6, spd: -6 },
+      onHit(this: any, target: any) {
+        this.add(
+          '-message',
+          `🛡️🟣 ¡Égida Corrupta (Shadow Aegis) llevó la Defensa de ${target.name} a +6 a cambio de colapsar su Defensa Especial (-6)!`
+        );
+      },
+      secondary: null,
+    },
+  },
 ];
 
 export const SHADOW_MOVE_MAP = new Map<string, ShadowMoveDefinition>(

@@ -29,6 +29,60 @@ export const NPC_REGISTRY: Record<CharacterId, NpcDefinition> = {
     dialogues: {},
   },
 
+  prince_feminine: {
+    id: 'prince_feminine',
+    name: 'Princesa Heredera',
+    title: 'Heredera de la Corona de Galar',
+    bio: 'Joven heredera exiliada de Wyndon que carga el poder del Aura y la responsabilidad de cerrar las brechas que su dinastía abrió.',
+    tacticalInsight: 'Equilibrio entre templanza defensiva y respuesta quirúrgica.',
+    archetypeTag: 'Protagonista',
+    personality: {
+      styleName: 'Estratega Real',
+      aggression: 0.55,
+      disruptionBias: 0.5,
+      protectBias: 0.55,
+      switchDiscipline: 0.7,
+      directiveSummary: 'Combina control de ritmo, protección y contraataques medidos.',
+    },
+    dialogues: {},
+  },
+
+  prince_androgynous: {
+    id: 'prince_androgynous',
+    name: 'Heredero Real',
+    title: 'Heredero de la Corona de Galar',
+    bio: 'Un rostro difícil de encasillar y todavía más difícil de olvidar. Carga el poder del Aura y el destino de la Corona.',
+    tacticalInsight: 'Equilibrio entre templanza defensiva y respuesta quirúrgica.',
+    archetypeTag: 'Protagonista',
+    personality: {
+      styleName: 'Estratega Real',
+      aggression: 0.55,
+      disruptionBias: 0.5,
+      protectBias: 0.55,
+      switchDiscipline: 0.7,
+      directiveSummary: 'Combina control de ritmo, protección y contraataques medidos.',
+    },
+    dialogues: {},
+  },
+
+  prince_ditto: {
+    id: 'prince_ditto',
+    name: 'Heredero (Silueta Ditto)',
+    title: 'Anomalía Real · Monopolio Genético',
+    bio: 'Enfrenta una guerra civil con la cara del Último Ditto del Imperio. Nadie sabrá jamás si te están leyendo el alma o mirando a un clon.',
+    tacticalInsight: 'Impredecible e imperturbable con una sonrisa de dos puntos.',
+    archetypeTag: 'Protagonista · Ditto',
+    personality: {
+      styleName: 'Póker Facial Ditto',
+      aggression: 0.6,
+      disruptionBias: 0.6,
+      protectBias: 0.5,
+      switchDiscipline: 0.7,
+      directiveSummary: 'Desconcierta al Consejo y a los espías del Imperio con calma absoluta.',
+    },
+    dialogues: {},
+  },
+
   prince_baby: {
     id: 'prince_baby',
     name: 'Príncipe Bebé (Baby Mode)',
@@ -386,9 +440,9 @@ export const NPC_REGISTRY: Record<CharacterId, NpcDefinition> = {
 
   champion: {
     id: 'champion',
-    name: 'La Campeona',
-    title: 'Soberana Invicta de Galar',
-    bio: 'Mentora de infancia del Príncipe y referente absoluto de la región. Su sonrisa cálida jamás suaviza el filo con el que prueba a quien heredará la corona.',
+    name: 'Vespera',
+    title: 'Campeona Invicta de Pokétopia · Mentora Real',
+    bio: 'Campeona indiscutible del circuito espectáculo Pokétopia y mentora privada de infancia del Príncipe. Maternal y protectora fuera de la arena; competitiva y sin piedad en cuanto comienza el combate.',
     tacticalInsight:
       'Nunca regala el ritmo por cortesía; alterna control, desgaste y cierres implacables.',
     archetypeTag: 'Mentora · Soberana',

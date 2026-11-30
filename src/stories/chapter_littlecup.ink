@@ -3,26 +3,45 @@ VAR lc_lead = "larvesta"
 -> recuerdo_inicio
 
 === recuerdo_inicio ===
-Un recuerdo tibio de hace diez años. El Jardín de Entrenamiento del Palacio de Wyndon brilla bajo la luz ámbar de la tarde, con olor a pasto recién cortado y pétalos caídos sobre la arena blanca. # bg: royal-training-ground # speaker: Narrador # char: prince # side: left # pokemon: larvesta # mood: calm
-Apenas tienes seis años y sostienes con ambas manos las seis Poké Balls nuevas de las crías que te regalaron esa mañana: pequeñas, inquietas y todavía acostumbrándose a tu voz. # bg: royal-training-ground # speaker: Narrador # char: prince # side: left # pokemon: growlithe # mood: calm
-Al otro lado del círculo de arena, la Campeona de Galar sonríe con las manos detrás de la espalda, haciendo girar una Poké Ball dorada entre los dedos sin apartar los ojos de ti. # bg: royal-training-ground # speaker: Narrador # char: champion # side: right # pokemon: none # mood: confident
-«¿Seguro que quieres una pelea de verdad, pequeño?» Su tono es cálido, pero su postura sobre la arena no tiene nada de juego. «Cuando crezcas, nadie allá afuera va a nivelar la balanza para que sea justa.» # bg: royal-training-ground # speaker: La Campeona # char: champion # side: right # pokemon: none # mood: confident
-«Hoy mis compañeros tienen un par de meses más de entrenamiento que los tuyos... y mi favorita todavía más. Si aprendes a sostener la mirada cuando estás abajo, ningún trono te quedará grande.» # bg: royal-training-ground # speaker: La Campeona # char: champion # side: right # pokemon: none # mood: smug
-La Campeona acomoda su primera Poké Ball en la palma; el polvo cerca de sus botas se mueve levemente, como si algo pesado y paciente esperara para sembrar el campo apenas toque el suelo. ¿Quién dará el primer paso? # bg: royal-training-ground # speaker: Narrador # char: prince # side: left # pokemon: ralts # mood: serious
+Un recuerdo tibio de hace cuatro años. El Jardín de Entrenamiento del Palacio de Wyndon brilla bajo la luz ámbar de la tarde, con olor a pasto recién cortado y pétalos caídos sobre la arena blanca. # bg: royal-training-ground # speaker: Narrador # char: prince # side: left # pokemon: none # mood: calm
+Tu abrigo ceremonial te queda un poco largo de las mangas. Te dijeron que hoy conocerías a tu nueva tutora de combate —alguien capaz de domar cualquier estadio del mundo sin despeinarse. # bg: royal-training-ground # speaker: Narrador # char: prince # side: left # pokemon: none # mood: calm
+Entonces el sonido de unos tacones tranquilos cruza la grava. Una mujer alta, envuelta en sedas carmesí y oro, se detiene frente a ti con una sonrisa cálida. # bg: royal-training-ground # speaker: Narrador # char: champion # side: right # pokemon: none # mood: confident
+«Vaya... Así que este es el famoso heredero de Galar.» Se inclina hasta quedar a tu altura, apoyando una rodilla en la arena blanca. # bg: royal-training-ground # speaker: Vespera # char: champion # side: right # pokemon: none # mood: calm
+Te acomoda con delicadeza el cuello torcido del abrigo. Sus manos son firmes, con callos de entrenadora, pero el gesto tiene una calidez que rara vez se siente en los pasillos de mármol. # bg: royal-training-ground # speaker: Narrador # char: champion # side: right # pokemon: none # mood: calm
+«Me llamo Vespera. A partir de hoy soy tu instructora.» Su voz baja un tono, casi como un secreto compartido. «Tu padre quiere un estratega frío. Yo solo quiero asegurarme de que sobrevivas al mundo que vas a heredar.» # bg: royal-training-ground # speaker: Vespera # char: champion # side: right # pokemon: none # mood: confident
+-> entrega_equipo
+
+=== entrega_equipo ===
+Vespera desliza hacia ti un estuche oscuro con el sello de la Corona. Al abrirlo, seis Poké Balls nuevas descansan sobre terciopelo azul. # bg: royal-training-ground # speaker: Narrador # char: champion # side: right # pokemon: none # mood: calm
+«Tu primer equipo. Seis crías elegidas especialmente para ti.» Se endereza y cruza los brazos con una sonrisa paciente. «Ábrelas. Ningún combate importa antes de que te miren a los ojos.» # bg: royal-training-ground # speaker: Vespera # char: champion # side: right # pokemon: none # mood: confident
+Presionas los botones uno por uno. Seis destellos blancos llenan la arena y, al instante, el jardín deja de sentirse vacío. # bg: royal-training-ground # speaker: Narrador # char: prince # side: left # pokemon: larvesta # mood: calm
+Una pequeña Pikachu de pelaje dorado y brillante salta directo hacia tus rodillas soltando chispas alegres, mientras un Munchlax somnoliento olfatea tu bolsillo y un Deino muerde suavemente el borde de tu capa. # bg: royal-training-ground # speaker: Narrador # char: prince # side: left # pokemon: pikachu # mood: calm
+Un paso detrás de todos, un pequeño Riolu se queda completamente quieto observándote... hasta que extiendes la mano sin pensarlo. Un pulso azul pálido, invisible para casi cualquiera, cruza entre los dos. # bg: royal-training-ground # speaker: Narrador # char: prince # side: left # pokemon: riolu # mood: calm
+Riolu da un paso al frente respondiendo al instante a ese pulso, y al mismo tiempo los otros cinco Pokémon se alinean alrededor de ti con una confianza absoluta. # bg: royal-training-ground # speaker: Narrador # char: prince # side: left # pokemon: riolu # mood: confident
+-> chispa_competitiva
+
+=== chispa_competitiva ===
+Al otro lado de la arena, la sonrisa maternal de Vespera se congela un segundo... y luego se ensancha con un brillo competitivo feroz. # bg: royal-training-ground # speaker: Narrador # char: champion # side: right # pokemon: none # mood: tense
+«...Espera un segundo.» Da un paso hacia atrás, mirando cómo Riolu y los demás ajustan su postura alrededor de ti sin que digas una sola palabra. # bg: royal-training-ground # speaker: Vespera # char: champion # side: right # pokemon: none # mood: serious
+Una risa genuina, casi eléctrica, se le escapa del pecho. De golpe desaparece la etiqueta de palacio y aparece la bestia invicta de Pokétopia. # bg: royal-training-ground # speaker: Narrador # char: champion # side: right # pokemon: none # mood: smug
+«¡Oh, qué maravilla! Pensé que iba a pasarme meses enseñándote a sostener una Poké Ball, ¡pero tienes fuego de verdad ahí adentro!» # bg: royal-training-ground # speaker: Vespera # char: champion # side: right # pokemon: none # mood: confident
+Se coloca en el extremo opuesto del círculo de arena. Aunque su tono vuelve a ser dulce por un instante, su postura ya no tiene nada de juego. # bg: royal-training-ground # speaker: Narrador # char: champion # side: right # pokemon: none # mood: serious
+«Escúchame bien, cariño: te voy a cuidar siempre que salgamos de esta arena, pero aquí adentro no voy a tenerte piedad.» # bg: royal-training-ground # speaker: Vespera # char: champion # side: right # pokemon: none # mood: smug
+El polvo junto a sus botas vibra levemente, como si algo pesado esperara su señal. Tus seis nuevos compañeros se alinean a tu espalda. ¿Quién dará el primer paso? # bg: royal-training-ground # speaker: Narrador # char: prince # side: left # pokemon: riolu # mood: serious
 
 * [Lanzar primero a Larvitar para responder golpe por golpe sobre la arena]
     ~ lc_lead = "larvitar"
-    «¡Larvitar, ve tú primero! No dejemos que nos acorrale desde el principio.» # bg: royal-training-ground # speaker: Príncipe Heredero # char: prince # side: left # pokemon: larvitar # mood: confident
+    «¡Larvitar, ve tú primero! No vamos a retroceder ni un paso.» # bg: royal-training-ground # speaker: Príncipe Heredero # char: prince # side: left # pokemon: larvitar # mood: confident
     -> cierre_lc
-* [Enviar primero a Rookidee para estorbar cualquier truco desde el aire]
-    ~ lc_lead = "rookidee"
-    «¡Rookidee, sal rápido y no le des respiro para acomodarse!» # bg: royal-training-ground # speaker: Príncipe Heredero # char: prince # side: left # pokemon: rookidee # mood: confident
+* [Enviar primero a Riolu para marcar el ritmo desde el primer segundo]
+    ~ lc_lead = "riolu"
+    «¡Riolu, vamos al frente! No le demos respiro para acomodarse.» # bg: royal-training-ground # speaker: Príncipe Heredero # char: prince # side: left # pokemon: riolu # mood: confident
     -> cierre_lc
 * [Abrir con Larvesta confiando en su temple frente a rivales más grandes]
     ~ lc_lead = "larvesta"
-    «¡Larvesta, vamos al frente! Demostrémosle que no tenemos miedo.» # bg: royal-training-ground # speaker: Príncipe Heredero # char: prince # side: left # pokemon: larvesta # mood: confident
+    «¡Larvesta, sal tú primero! Demostrémosle de qué estamos hechos.» # bg: royal-training-ground # speaker: Príncipe Heredero # char: prince # side: left # pokemon: larvesta # mood: confident
     -> cierre_lc
 
 === cierre_lc ===
-La Campeona asiente con un brillo genuino en los ojos y lanza su primera Poké Ball bajo el sol de la tarde. # bg: royal-training-ground # speaker: Narrador # char: champion # side: right # pokemon: none # mood: confident
+«¡Así se habla, Alteza! ¡Muéstrame todo lo que tienes!» Vespera ríe fascinada y lanza su primera Poké Ball bajo el sol de la tarde. # bg: royal-training-ground # speaker: Vespera # char: champion # side: right # pokemon: none # mood: confident
 -> END

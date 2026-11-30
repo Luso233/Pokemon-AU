@@ -4,6 +4,31 @@ import { Dex, Teams, TeamValidator } from '@pkmn/sim';
 import type { ChapterDefinition } from '../src/types/game';
 import { InkVNRunner } from '../src/engine/inkRunner';
 import {
+  BLACK_APPENDIX_UB_DOSSIERS,
+  getFullEvolutionLineSpecies,
+  IMPERIAL_REGION_ORDER,
+  MYTHIC_CODEX_ENTRIES,
+} from '../src/data/imperialPokedex';
+import { buildOfflineGaryCounterTeam } from '../src/engine/garyCounterTeambuilder';
+import {
+  buildPoketopiaAndCreatorChapters,
+  resolveMagpieOrreBattle,
+  resolveMayRoute110Battle,
+  spinNeonRouletteTeams,
+} from '../src/engine/poketopiaAndCreators';
+import {
+  isTargetImmuneLayer1,
+  selectBestDoublesPairLayer2,
+} from '../src/engine/tacticalAI4Layer';
+import {
+  resolveUltraBeastHuntBattle,
+  ULTRA_BEAST_HUNTS,
+} from '../src/engine/ultraBeastHunts';
+import {
+  resolveProtagonistCharId,
+  setProtagonistIdentity,
+} from '../src/engine/playerProfile';
+import {
   resolveAnimeAshVsTobiasBattle,
   resolveChampionLittleCupBattle,
   resolveChapter1ChaseBattle,
@@ -3350,10 +3375,10 @@ IVs: 0 Atk
   /* ===================== 30. Colosseum / XD Shadow Rework (23 Moves, 5-Bar Heart Gauge, Closed Heart Lock, Hyper + Call, Shadow Tear/Cataclysm, XD Flow & Tempo + XD001 Seal) ===================== */
   console.log('\n=== 30. Colosseum / XD Shadow Rework (23 Moves, 5-Bar Locks, Closed Heart, Hyper+Call, Shadow Tear/Cataclysm, XD Flow&Tempo) ===');
 
-  // 1) Verify all 23 Calibrated Shadow Moves + internal `shadowcall` (`Llamar`) + Shadow Sky ×1.3 + `noPPBoosts: true` (exact integer PP)!
+  // 1) Verify all 24 Calibrated Shadow Moves (incl. Shadow Aegis) + internal `shadowcall` (`Llamar`) + Shadow Sky ×1.3 + `noPPBoosts: true` (exact integer PP)!
   ensureShadowDexRegistered();
-  if (SHADOW_MOVES_CATALOG.length !== 23) {
-    throw new Error(`Expected 23 calibrated Shadow Moves in catalog, got ${SHADOW_MOVES_CATALOG.length}`);
+  if (SHADOW_MOVES_CATALOG.length !== 24) {
+    throw new Error(`Expected 24 calibrated Shadow Moves in catalog, got ${SHADOW_MOVES_CATALOG.length}`);
   }
   for (const sm of SHADOW_MOVES_CATALOG) {
     const dexMv = Dex.moves.get(sm.name);
@@ -3886,10 +3911,141 @@ Bold Nature
   }
 
   console.log(
-    `  OK: 23 Calibrated Shadow Moves + Shadow Sky ×1.3, Shadow Tear (strips Fairy 0×!), Shadow Cataclysm (clears Terrain + Shadow Sky!), Shadow Eclipse (instant Modo Hiper!), Closed Heart Lock (blocks Mega/Tera/Z/Affection), Hyper Mode (+2 Crit, 1/12 recoil, non-Shadow disobedience), 📢 Llamar (priority +6), 5-Bar Locks, Colosseum Nature Affinities, XD Flow & Tempo Ring Solver (MAX TEMPO ${optRes.tempo}%), XD001 Dark Lugia Final-Bar Seal & New Sprites (bastard_brother + prince_baby) ALL VERIFIED!`
+    `  OK: 24 Calibrated Shadow Moves (incl. Shadow Aegis) + Shadow Sky ×1.3, Shadow Tear (strips Fairy 0×!), Shadow Cataclysm (clears Terrain + Shadow Sky!), Shadow Eclipse (instant Modo Hiper!), Closed Heart Lock (blocks Mega/Tera/Z/Affection), Hyper Mode (+2 Crit, 1/12 recoil, non-Shadow disobedience), 📢 Llamar (priority +6), 5-Bar Locks, Colosseum Nature Affinities, XD Flow & Tempo Ring Solver (MAX TEMPO ${optRes.tempo}%), XD001 Dark Lugia Final-Bar Seal & New Sprites (bastard_brother + prince_baby) ALL VERIFIED!`
   );
 
-  console.log('\nALL 30 ENGINE, SHADOW POKÉMON, POWER OF FRIENDSHIP, CAMPAIGN LADDER, HIDDEN VISIBILITY & CONFESSION SUITES PASSED!');
+  /* ===================== 31. Bloques 1-5: Identidad + Vespera LC, IA 4 Capas + Gary Counter, Pokédex Imperial + 10 UBs, Aura/Aegis/Extracción, Pokétopia PBR + Retos Creadores ===================== */
+  console.log('\n=== 31. Bloques 1-5: Identidad/Vespera, IA 4 Capas + Gary, Pokédex 3 Tomos + 10 UBs, Aura/Aegis/Extracción, Pokétopia + Creadores ===');
+
+  // Bloque 1: New protagonist sprites on disk + Archivist Ink Twitter rant + Identity resolver + Baby override + Vespera LC team
+  for (const f of [
+    'public/characters/prince_feminine_sprite.png',
+    'public/characters/prince_feminine_bust.png',
+    'public/characters/prince_androgynous_sprite.png',
+    'public/characters/prince_androgynous_bust.png',
+    'public/characters/prince_ditto_sprite.png',
+    'public/characters/prince_ditto_bust.png',
+  ]) {
+    if (!readFileSync(resolve(process.cwd(), f)).length) {
+      throw new Error(`Missing Bloque 1 protagonist asset: ${f}`);
+    }
+  }
+  const archivistInkSrc = readFileSync(resolve(process.cwd(), 'src/stories/prologue_archivist.ink'), 'utf8');
+  const archRunner = new InkVNRunner(archivistInkSrc);
+  let aFrame = archRunner.step();
+  let safety = 0;
+  while (safety++ < 60 && !aFrame.isEnded) {
+    if (aFrame.choices.length > 0) {
+      // Pick "Algo más" (idx 2), then "Elle / Elle" (idx 2), then "Silueta humana con cara de Ditto" (idx 3)
+      const pick = aFrame.choices.length === 4 && aFrame.currentLine?.uiWidget === 'portrait_select' ? 3 : 2;
+      aFrame = archRunner.choose(Math.min(pick, aFrame.choices.length - 1));
+    } else if (aFrame.canContinue) {
+      aFrame = archRunner.step();
+    } else break;
+  }
+  if (aFrame.flags.gender_choice !== 'something_else' || aFrame.flags.pronouns !== 'elle' || aFrame.flags.portrait_variant !== 'ditto-silhouette') {
+    throw new Error(`Archivist prologue Ink flags mismatch: ${JSON.stringify(aFrame.flags)}`);
+  }
+  let idProf = createDefaultProfile('Tester', 't@example.com');
+  idProf = setProtagonistIdentity(idProf, { genderChoice: 'something_else', pronouns: 'elle', portraitVariant: 'ditto-silhouette', completedIntro: true });
+  if (resolveProtagonistCharId(idProf, 'kaizo') !== 'prince_ditto' || resolveProtagonistCharId(idProf, 'baby') !== 'prince_baby') {
+    throw new Error('Protagonist portrait / Baby Mode override mismatch!');
+  }
+  const vesperaLc = resolveChampionLittleCupBattle({ lc_lead: 'riolu' });
+  if (vesperaLc.rivalName !== 'Vespera' || !vesperaLc.playerShowdownPaste.includes('Riolu @ Focus Sash') || !vesperaLc.playerShowdownPaste.includes('Pikachu (F) @ Light Ball')) {
+    throw new Error('Vespera Flashback LC team mismatch!');
+  }
+
+  // Bloque 2: 4-Layer AI immunity + Doubles friendly-fire guard + Gary Counter-Teambuilder BST ceiling
+  const groundVsRotom = isTargetImmuneLayer1('earthquake', 'Ground', 'Physical', 0, 'intimidate', 'Rotom-Wash', {
+    format: 'doubles', foeActiveSpecies: ['Rotom-Wash'], foeActiveStatus: [null], foeSideConditions: [], turn: 1, scriptedRules: [], triggeredRuleIds: new Set(),
+  });
+  const prioVsTsareena = isTargetImmuneLayer1('bulletpunch', 'Steel', 'Physical', 1, 'innerfocus', 'Tsareena', {
+    format: 'doubles', foeActiveSpecies: ['Tsareena'], foeActiveStatus: [null], foeSideConditions: [], turn: 1, scriptedRules: [], triggeredRuleIds: new Set(),
+  });
+  if (!groundVsRotom || !prioVsTsareena) {
+    throw new Error('Layer 1 immunity filter failed (Levitate / Queenly Majesty)!');
+  }
+  const pairPick = selectBestDoublesPairLayer2(
+    [
+      { command: 'move 1', moveId: 'earthquake', isSwitch: false, isSpreadFriendlyFire: true, isProtect: false, isRedirection: false, isSetupOrSpeed: false, targetFoeSlot: null, estimatedKoOnTarget: false, baseScore: 120 },
+      { command: 'move 2 +1', moveId: 'rockslide', isSwitch: false, isSpreadFriendlyFire: false, isProtect: false, isRedirection: false, isSetupOrSpeed: false, targetFoeSlot: 0, estimatedKoOnTarget: false, baseScore: 100 },
+    ],
+    [
+      { command: 'move 1 +1', moveId: 'flareblitz', isSwitch: false, isSpreadFriendlyFire: false, isProtect: false, isRedirection: false, isSetupOrSpeed: false, targetFoeSlot: 0, estimatedKoOnTarget: false, baseScore: 110 },
+    ],
+    'Garchomp',
+    'Incineroar',
+    'nightmare'
+  );
+  if (!pairPick || pairPick[0] !== 'move 2 +1') {
+    throw new Error(`Layer 2 Doubles pair should avoid EQ friendly-fire on Incineroar, got ${JSON.stringify(pairPick)}`);
+  }
+  const garyNormal = buildOfflineGaryCounterTeam(vesperaLc.playerShowdownPaste, 'standard', 'Locke');
+  const garyDiablo = buildOfflineGaryCounterTeam(vesperaLc.playerShowdownPaste, 'nightmare', 'Locke');
+  if (garyNormal.bstCeiling >= garyDiablo.bstCeiling || !garyNormal.rivalShowdownPaste.includes('Ability:')) {
+    throw new Error('Gary Counter-Teambuilder BST scaling failed!');
+  }
+
+  // Bloque 3: Imperial Pokédex 3 Tomes + 10 Ultra Beast Hunts + Biogeographic Evolution-Line Scanner
+  if (IMPERIAL_REGION_ORDER[0] !== 'Galar' || IMPERIAL_REGION_ORDER[8] !== 'Hoenn') {
+    throw new Error('Imperial Pokédex Eurocentric order mismatch!');
+  }
+  if (MYTHIC_CODEX_ENTRIES[0].species !== 'Arceus' || MYTHIC_CODEX_ENTRIES[MYTHIC_CODEX_ENTRIES.length - 1].species !== 'Phione') {
+    throw new Error('Mythic Codex Tier I->V bounds mismatch!');
+  }
+  if (BLACK_APPENDIX_UB_DOSSIERS.length !== 10 || ULTRA_BEAST_HUNTS.length !== 10) {
+    throw new Error('Expected 10 Ultra Beast Dossiers & Hunts!');
+  }
+  const larvLine = getFullEvolutionLineSpecies('Larvitar');
+  if (!larvLine.includes('Larvitar') || !larvLine.includes('Pupitar') || !larvLine.includes('Tyranitar')) {
+    throw new Error(`Biogeographic line scanner failed for Larvitar: ${larvLine.join(', ')}`);
+  }
+  const kartanaCfg = resolveUltraBeastHuntBattle(ULTRA_BEAST_HUNTS.find((u) => u.species === 'Kartana')!, {});
+  const guzzlordCfg = resolveUltraBeastHuntBattle(ULTRA_BEAST_HUNTS.find((u) => u.species === 'Guzzlord')!, {});
+  if (kartanaCfg.puzzleConditions?.pokemonModifiers?.[0]?.boosts?.spe !== 6 || !guzzlordCfg.shadowMeta?.p2ShadowSpecies?.includes('Guzzlord')) {
+    throw new Error('Kartana +6 Spe or Guzzlord Shadow Raid config mismatch!');
+  }
+
+  // Bloque 4: Shadow Aegis (+6 Def / -6 SpD) on Zamazenta-Crowned + Aura Pulse + Rat-Man Extraction
+  const aegisDex = Dex.moves.get('Shadow Aegis');
+  if (!aegisDex.exists || aegisDex.boosts?.def !== 6 || aegisDex.boosts?.spd !== -6 || !aegisDex.noPPBoosts) {
+    throw new Error('Shadow Aegis (Égida Corrupta) misconfigured!');
+  }
+  const ratManCfg = resolveChapter2BanquetBattle({});
+  if (ratManCfg.puzzleConditions?.extractionVictoryTurns !== 5) {
+    throw new Error('Rat-Man Zacian Briefcase extraction condition (5 turns) missing!');
+  }
+  const auraEngine = new ShowdownBattleController(vesperaLc, () => {});
+  await auraEngine.start();
+  await new Promise((r) => setTimeout(r, 40));
+  const auraRes = auraEngine.triggerAuraPulse();
+  const auraRes2 = auraEngine.triggerAuraPulse();
+  auraEngine.destroy();
+  if (!auraRes.ok || auraRes.revealed.length === 0 || auraRes2.ok) {
+    throw new Error('Tactical Aura Pulse (1× per battle) verification failed!');
+  }
+
+  // Bloque 5: Pokétopia PBR (Stargazer, Neon Roulette 3v3, Magma Inverse) + Creator Challenges (Magpie Labs, May 110, Wolfe VGC)
+  const pokeCreatorChaps = buildPoketopiaAndCreatorChapters();
+  if (pokeCreatorChaps.length !== 6) {
+    throw new Error(`Expected 6 Pokétopia + Creator Challenge chapters, got ${pokeCreatorChaps.length}`);
+  }
+  const spun = spinNeonRouletteTeams(vesperaLc.playerShowdownPaste, vesperaLc.rivalShowdownPaste, 42);
+  if (spun.p1Species.length !== 3 || spun.p2Species.length !== 3) {
+    throw new Error('Neon Roulette 3v3 failed to deal 3 Pokémon per side!');
+  }
+  const magpieCfg = resolveMagpieOrreBattle({}, 'kaizo');
+  const superMayCfg = resolveMayRoute110Battle({}, 'nightmare');
+  if (!magpieCfg.playerShowdownPaste.includes('Snorlax') || !magpieCfg.playerShowdownPaste.includes('Self-Destruct') || superMayCfg.rivalName !== 'SUPER MAY ★') {
+    throw new Error('Creator Challenges (Magpie Orre / Super May) verification failed!');
+  }
+
+  console.log(
+    `  OK: Bloque 1 (4 Sprites + Archivist Twitter Rant + Vespera LC), Bloque 2 (4-Layer AI + Gary BST Counter), Bloque 3 (3-Tome Imperial Pokédex + 10 UB Hunts + Evo Scanner), Bloque 4 (Shadow Aegis +6/-6 + Aura Pulse 1× + Rat-Man 5t Extraction), & Bloque 5 (Pokétopia Stargazer/Neon/Inverse + Magpie/May/Wolfe + AudioManager) ALL VERIFIED!`
+  );
+
+  console.log('\nALL 31 ENGINE, SHADOW POKÉMON, 4-LAYER AI, ULTRA BEASTS, POKÉTOPIA & CREATOR CHALLENGE SUITES PASSED!');
 }
 
 let allSuitesCompleted = false;

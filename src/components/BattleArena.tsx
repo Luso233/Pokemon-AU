@@ -711,8 +711,19 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             }`}
           >
             {mon.isShadow && (
-              <span title="Pokémon Oscuro (Colosseum/XD)" className="text-[9px] font-black text-fuchsia-300">
-                🟣
+              <span
+                title={
+                  side === 'p2'
+                    ? `Radar de Aura (Corazón Cerrado): ${mon.hyperMode ? 'MODO HIPER ACTIVO' : `Tensión ${mon.heartGauge ?? 100}%`}`
+                    : 'Pokémon Oscuro (Colosseum/XD)'
+                }
+                className="text-[9px] font-black text-fuchsia-300"
+              >
+                {side === 'p2'
+                  ? mon.hyperMode
+                    ? '🟣👁️HIPER'
+                    : `🟣👁️${mon.heartGauge ?? 100}%`
+                  : '🟣'}
               </span>
             )}
             <span className="max-w-[6.5rem] truncate font-bold text-white">
@@ -955,6 +966,33 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               {snapshot.formatLabel}
             </button>
           </ActionInfoTooltip>
+
+          {snapshot.status !== 'ended' && (
+            <button
+              type="button"
+              disabled={Boolean(snapshot.auraPulseUsed)}
+              onClick={() => controllerRef.current?.triggerAuraPulse()}
+              title="Pulso de Aura (1×/combate): revela el objeto y la habilidad oculta de los rivales activos"
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold transition sm:py-1 ${
+                snapshot.auraPulseUsed
+                  ? 'border-slate-700/70 bg-slate-900/60 text-slate-500 cursor-not-allowed'
+                  : 'border-cyan-400/65 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/35 cursor-pointer'
+              }`}
+            >
+              <Sparkles className="h-3 w-3" />
+              <span>{snapshot.auraPulseUsed ? 'Aura usada' : 'Pulso Aura'}</span>
+            </button>
+          )}
+
+          {typeof config.puzzleConditions?.extractionVictoryTurns === 'number' &&
+            config.puzzleConditions.extractionVictoryTurns > 0 && (
+              <span
+                title={config.puzzleConditions.extractionLabel || 'Sobrevive para extraer el objetivo'}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-400/60 bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-200 sm:py-1"
+              >
+                💼 Extracción T{snapshot.turn}/{config.puzzleConditions.extractionVictoryTurns}
+              </span>
+            )}
 
           {snapshot.weather && (
             <FieldEffectTooltip

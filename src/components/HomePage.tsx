@@ -29,6 +29,7 @@ import {
   RIVAL_NAME_PRESETS,
   sanitizeRivalName,
 } from '../engine/rivalName';
+import { resolveProtagonistCharId } from '../engine/playerProfile';
 import {
   buildDefeatTweetText,
   buildTwitterShareUrl,
@@ -922,12 +923,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <div className="grid grid-cols-11 items-end rounded-xl border border-slate-800/90 bg-gradient-to-b from-[#0f172e] to-[#080c17] px-3 pb-3 pt-4">
                   <div className="col-span-5 flex flex-col items-center">
                     <CharacterPortrait
-                      charId="prince"
+                      charId={resolveProtagonistCharId(profile, profile.defaultDifficulty)}
                       variant="sprite"
                       className="h-48 w-auto sm:h-56"
                     />
                     <p className="font-pixel mt-1 text-[10px] text-amber-200">
-                      PRÍNCIPE HEREDERO
+                      {profile.protagonistIdentity?.portraitVariant === 'feminine'
+                        ? 'PRINCESA HEREDERA'
+                        : profile.protagonistIdentity?.portraitVariant === 'ditto-silhouette'
+                          ? 'HEREDERO DITTO'
+                          : 'PRÍNCIPE HEREDERO'}
                     </p>
                   </div>
                   <div className="col-span-1 flex items-center justify-center self-center">

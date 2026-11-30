@@ -31,6 +31,8 @@ interface VisualNovelViewProps {
   vnPacingMode?: 'full' | 'decisions-only' | 'skip-to-battle';
   /** When active, swaps the Prince's sprite & bust to the crying Baby Mode sprite (`prince_baby`)! */
   isBabyMode?: boolean;
+  /** Resolved protagonist sprite variant (`prince`, `prince_feminine`, `prince_androgynous`, `prince_ditto`). */
+  protagonistCharId?: CharacterId;
   onExitToChapters: () => void;
   onFinishStory: (flags: StoryFlags) => void;
   onTriggerMidStoryBattle?: (request: MidStoryBattleRequest) => void;
@@ -38,8 +40,11 @@ interface VisualNovelViewProps {
 
 const SPEAKER_TO_CHAR: Record<string, CharacterId> = {
   'Príncipe Heredero': 'prince',
+  'Princesa Heredera': 'prince_feminine',
+  'Heredero Real': 'prince_androgynous',
   'El Hermano Bastardo': 'bastard_brother',
   'La Campeona': 'champion',
+  'Vespera': 'champion',
   'Asesino Carmesí': 'assassin',
   'El Pelirrojo': 'assassin',
   'Comandante Siniestro': 'dark_commander',
@@ -61,6 +66,8 @@ const SPEAKER_TO_CHAR: Record<string, CharacterId> = {
   'Sir Abel': 'knight_abel',
   'Sir Frey': 'knight_frey',
   'El Archivista Real': 'royal_archivist',
+  'El Archivista (AZ)': 'royal_archivist',
+  'El Archivista': 'royal_archivist',
   'Lord Vexen': 'clandestine_tamer',
   'Lord Vexen (Domador Clandestino)': 'clandestine_tamer',
   'Custodio del Coloso': 'colossus_keeper',
@@ -75,6 +82,7 @@ export const VisualNovelView: React.FC<VisualNovelViewProps> = ({
   persistedPartyState = null,
   vnPacingMode = 'full',
   isBabyMode = false,
+  protagonistCharId = 'prince',
   onExitToChapters,
   onFinishStory,
   onTriggerMidStoryBattle,
@@ -243,8 +251,12 @@ export const VisualNovelView: React.FC<VisualNovelViewProps> = ({
   const displayedText = fullText.slice(0, typedLen);
   const bg = line?.bg ?? 'wyndon-alleys';
   const activeSide = line?.activeSide ?? 'left';
-  const mapCharForMode = (id: CharacterId | null): CharacterId | null =>
-    id === 'prince' && isBabyMode ? 'prince_baby' : id;
+  const mapCharForMode = (id: CharacterId | null): CharacterId | null => {
+    if (id === 'prince') {
+      return isBabyMode ? 'prince_baby' : protagonistCharId;
+    }
+    return id;
+  };
   const leftChar = mapCharForMode(line?.leftChar ?? null);
   const rightChar = mapCharForMode(line?.rightChar ?? null);
   const activeSpeakerBust: CharacterId | null = mapCharForMode(
@@ -522,25 +534,67 @@ export const VisualNovelView: React.FC<VisualNovelViewProps> = ({
         {/* Branching Choices */}
         {!isTyping && frame.choices.length > 0 && (
           <div className="animate-fade-in-up mb-3 space-y-2">
-            <div className="flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-wider text-amber-300">
-              <GitBranch className="h-3.5 w-3.5" />
-              Decisión táctica — afectará los equipos y la IA del combate
-            </div>
-            {frame.choices.map((choice, idx) => (
-              <button
-                key={choice.index}
-                onClick={() => handleChoice(choice.index)}
-                className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-400/35 bg-slate-950/92 px-4 py-2.5 text-left text-xs font-medium text-slate-100 shadow-lg backdrop-blur-md transition hover:border-amber-400 hover:bg-amber-500/15 hover:text-white active:scale-[0.99] sm:px-5 sm:py-3 sm:text-sm cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="font-mono-code flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-amber-400/40 bg-amber-500/15 text-xs font-bold text-amber-300 group-hover:bg-amber-400 group-hover:text-slate-950">
-                    {idx + 1}
-                  </span>
-                  <span>{choice.text}</span>
+            {line?.uiWidget === 'portrait_select' ? (
+              <>
+                <div className="flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-wider text-amber-300">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Espejo de la Corte — elige tu retrato
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-amber-400/60 transition group-hover:translate-x-1 group-hover:text-amber-300" />
-              </button>
-            ))}
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {frame.choices.map((choice, idx) => {
+                    const previewIds: CharacterId[] = [
+                      'prince',
+                      'prince_feminine',
+                      'prince_androgynous',
+                      'prince_ditto',
+                    ];
+                    const previewId = previewIds[idx] ?? 'prince';
+                    return (
+                      <button
+                        key={choice.index}
+                        onClick={() => handleChoice(choice.index)}
+                        className="group flex flex-col items-center gap-2 rounded-2xl border border-amber-400/35 bg-slate-950/92 p-2.5 text-center shadow-lg backdrop-blur-md transition hover:border-amber-400 hover:bg-amber-500/15 active:scale-[0.98] cursor-pointer"
+                      >
+                        <div className="h-24 w-24 overflow-hidden rounded-xl border border-white/10 bg-slate-900/90 sm:h-28 sm:w-28">
+                          <CharacterPortrait
+                            charId={previewId}
+                            variant="bust"
+                            className="h-full w-full object-cover object-top transition group-hover:scale-105"
+                          />
+                        </div>
+                        <span className="text-[11px] font-semibold leading-tight text-slate-100 group-hover:text-amber-200">
+                          {choice.text}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-wider text-amber-300">
+                  <GitBranch className="h-3.5 w-3.5" />
+                  {line?.uiWidget === 'pronoun_dropdown'
+                    ? 'Acta Real — selecciona tus pronombres'
+                    : 'Decisión táctica — afectará los equipos y la IA del combate'}
+                </div>
+                {frame.choices.map((choice, idx) => (
+                  <button
+                    key={choice.index}
+                    onClick={() => handleChoice(choice.index)}
+                    className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-400/35 bg-slate-950/92 px-4 py-2.5 text-left text-xs font-medium text-slate-100 shadow-lg backdrop-blur-md transition hover:border-amber-400 hover:bg-amber-500/15 hover:text-white active:scale-[0.99] sm:px-5 sm:py-3 sm:text-sm cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono-code flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-amber-400/40 bg-amber-500/15 text-xs font-bold text-amber-300 group-hover:bg-amber-400 group-hover:text-slate-950">
+                        {idx + 1}
+                      </span>
+                      <span>{choice.text}</span>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-amber-400/60 transition group-hover:translate-x-1 group-hover:text-amber-300" />
+                  </button>
+                ))}
+              </>
+            )}
           </div>
         )}
 

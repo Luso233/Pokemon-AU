@@ -818,7 +818,7 @@ export function resolveBastardBrotherClimaxBattle(
       moves: ['Astral Barrage', 'Psychic', 'Nasty Plot', 'Protect'],
     },
     {
-      nickname: 'Zamazenta Usurpado ★',
+      nickname: 'Zamazenta Oscuro ★',
       species: 'Zamazenta-Crowned',
       item: 'Rusted Shield',
       ability: 'Dauntless Shield',
@@ -826,7 +826,7 @@ export function resolveBastardBrotherClimaxBattle(
       teraType: 'Dragon',
       evs: '252 HP / 252 Def / 4 Spe',
       nature: 'Impish',
-      moves: ['Body Press', 'Behemoth Bash', 'Wide Guard', 'Protect'],
+      moves: ['Shadow Aegis', 'Body Press', 'Behemoth Bash', 'Wide Guard'],
     },
     {
       nickname: 'Eternatus-Eternamax ★',
@@ -890,9 +890,12 @@ export function resolveBastardBrotherClimaxBattle(
       biomeLabel:
         '👑⚡ Trono de la Ciudadela Real · Escudo Usurpado (Pantallas T0 + SR) & Energía Dinamax',
       biomeCounterHint:
-        'Reflejo + Pantalla de Luz T0 en el Usurpador + Trampa Rocas en tu lado. Trae Brick Break / Psychic Fangs, corte de curación (Psychic Noise / Taunt) contra Recover de Eternatus-Eternamax y respuestas para Calyrex-Shadow.',
+        'Zamazenta Oscuro usa Égida Corrupta (+6 Def / -6 SpD) para reventar con Body Press — castígalo por el lado Especial. Lleva Brick Break / Psychic Noise contra Eternatus-Eternamax.',
       bannerLog:
-        '👑⚡ ¡CLÍMAX EN LA CIUDADELA REAL! El Hermano Bastardo desata Escudo Usurpado (Reflejo + Pantalla de Luz T0) y la Energía Dinamax de Eternatus-Eternamax ★ (Nv. 115).',
+        '👑⚡ ¡CLÍMAX EN LA CIUDADELA REAL! El Hermano Bastardo desata a Zamazenta Oscuro (Égida Corrupta) y Eternatus-Eternamax ★ (Nv. 115).',
+    },
+    shadowMeta: {
+      p2ShadowSpecies: ['Zamazenta-Crowned'],
     },
     scriptedEnemyRules: [
       {

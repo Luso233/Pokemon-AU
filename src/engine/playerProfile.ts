@@ -33,6 +33,8 @@ import type {
   PlayerSaveProfile,
   PokemonGender,
   PokemonStorageZone,
+  ProtagonistIdentity,
+  ProtagonistPortraitVariant,
   PurificationChamberSet,
   SavedCampaignTeam,
   SocialLinkProgress,
@@ -3822,5 +3824,59 @@ export function buildIronmanPersistedStateForBattle(
     sourceBattleId: 'ironman-box-state',
     capturedAtTurn: 0,
     pokemon: pokemon.filter((p) => p.maxhp !== 9999),
+  };
+}
+
+export const DEFAULT_PROTAGONIST_IDENTITY: ProtagonistIdentity = {
+  genderChoice: 'boy',
+  pronouns: 'el',
+  portraitVariant: 'masculine',
+  completedIntro: false,
+};
+
+export function portraitVariantToCharId(
+  variant: ProtagonistPortraitVariant
+): 'prince' | 'prince_feminine' | 'prince_androgynous' | 'prince_ditto' {
+  switch (variant) {
+    case 'feminine':
+      return 'prince_feminine';
+    case 'androgynous':
+      return 'prince_androgynous';
+    case 'ditto-silhouette':
+      return 'prince_ditto';
+    default:
+      return 'prince';
+  }
+}
+
+/**
+ * Resolves the active protagonist CharacterId from PlayerSaveProfile.
+ * Baby Mode (when NOT in Dev Mode) always overrides any of the 4 portraits with `prince_baby`!
+ */
+export function resolveProtagonistCharId(
+  profile: PlayerSaveProfile,
+  difficulty?: BattleDifficultyMode
+): 'prince' | 'prince_feminine' | 'prince_androgynous' | 'prince_ditto' | 'prince_baby' {
+  if (difficulty === 'baby' && !profile.devModeEnabled) {
+    return 'prince_baby';
+  }
+  if (!difficulty && isBabyShamed(profile) && !profile.devModeEnabled) {
+    return 'prince_baby';
+  }
+  const variant = profile.protagonistIdentity?.portraitVariant ?? 'masculine';
+  return portraitVariantToCharId(variant);
+}
+
+export function setProtagonistIdentity(
+  profile: PlayerSaveProfile,
+  identity: Partial<ProtagonistIdentity>
+): PlayerSaveProfile {
+  const prev = profile.protagonistIdentity ?? DEFAULT_PROTAGONIST_IDENTITY;
+  return {
+    ...profile,
+    protagonistIdentity: {
+      ...prev,
+      ...identity,
+    },
   };
 }

@@ -1,4 +1,6 @@
 import chapter1ChaseInk from '../stories/chapter1_chase.ink?raw';
+import { buildUltraBeastHuntChapters } from '../engine/ultraBeastHunts';
+import { buildPoketopiaAndCreatorChapters } from '../engine/poketopiaAndCreators';
 import chapter2BanquetInk from '../stories/chapter1_banquet.ink?raw';
 import chapter3ClandestineTamerInk from '../stories/chapter3_clandestine_tamer.ink?raw';
 import puzzle1SunTrapInk from '../stories/puzzle1_suntrap.ink?raw';
@@ -1456,4 +1458,6 @@ export const CHAPTERS: ChapterDefinition[] = [
       };
     },
   },
+  ...buildUltraBeastHuntChapters(),
+  ...buildPoketopiaAndCreatorChapters(),
 ];

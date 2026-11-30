@@ -8,6 +8,14 @@ import type {
 } from '../types/game';
 import { callStructuredLLM, isLiveLLMConfigured } from './aiProvider';
 import { ensureShadowDexRegistered } from './shadowEngine';
+import {
+  classifyMoveFlags,
+  estimateIncomingThreatLayer3,
+  isTargetImmuneLayer1,
+  pickDynamicTeamPreviewOrder,
+  selectBestDoublesPairLayer2,
+  type ScoredSlotCandidate,
+} from './tacticalAI4Layer';
 
 ensureShadowDexRegistered();
 
@@ -275,8 +283,14 @@ export function chooseRivalAction(
 ): RivalActionDecision | null {
   if (request.wait) return null;
   if (request.teamPreview) {
+    const dynamicOrder =
+      ctx.preferredTeamPreviewOrder ||
+      (ctx.scriptedRules.length === 0
+        ? pickDynamicTeamPreviewOrder(request, ctx)
+        : null) ||
+      'default';
     return {
-      command: ctx.preferredTeamPreviewOrder || 'default',
+      command: dynamicOrder,
       triggeredRules: [],
     };
   }
@@ -338,16 +352,33 @@ export function chooseRivalAction(
     const disruptWeight = pers ? 0.65 + pers.disruptionBias * 0.7 : 1;
     const protectWeight = pers ? 0.6 + pers.protectBias * 0.8 : 1;
 
+    // Layer 2: collect per-slot candidates in Doubles for joint pair evaluation
+    const doublesSlotCandidates: ScoredSlotCandidate[][] = [];
+    const doublesSlotSpecies: string[] = [];
+    let anySlotScripted = false;
+
     for (let slotIdx = 0; slotIdx < request.active.length; slotIdx++) {
       const activeSlot = request.active[slotIdx];
       const selfMon = party[slotIdx];
       if (!activeSlot || !selfMon || isFainted(selfMon.condition)) {
         commands.push('pass');
+        doublesSlotCandidates.push([]);
+        doublesSlotSpecies.push('');
         continue;
       }
 
       const selfSpeciesName = parseSpeciesFromDetails(selfMon.details);
       const selfSpecies = Dex.species.get(selfSpeciesName);
+      const selfAbilityId = toID(selfMon.baseAbility);
+      const selfHpRatio = parseHpRatio(selfMon.condition);
+      const threatL3 = estimateIncomingThreatLayer3(
+        selfSpeciesName,
+        selfHpRatio,
+        ctx.foeActiveSpecies,
+        ctx
+      );
+      const slotCandidates: ScoredSlotCandidate[] = [];
+      doublesSlotSpecies.push(selfSpeciesName);
       const legalMoves = activeSlot.moves
         .map((m, idx) => ({ ...m, slot: idx + 1 }))
         .filter((m) => !m.disabled);
@@ -589,9 +620,28 @@ export function chooseRivalAction(
             const foeTypes = foeSpeciesName
               ? Dex.species.get(foeSpeciesName).types
               : ['Normal'];
-            const mult = calcTypeMultiplier(moveData.type, foeTypes);
-            let score = bp * stab * mult * aggrWeight;
-            if (mv.id === 'fakeout' && ctx.turn === 1) score += 95;
+            // Layer 1: Zero-Blunder immunity filter (Type + Ability + Terrain + Priority)
+            const isImmuneL1 = foeSpeciesName
+              ? isTargetImmuneLayer1(
+                  mv.id,
+                  moveData.type,
+                  moveData.category,
+                  moveData.priority ?? 0,
+                  selfAbilityId,
+                  foeSpeciesName,
+                  ctx
+                )
+              : false;
+            const mult = isImmuneL1 ? 0 : calcTypeMultiplier(moveData.type, foeTypes);
+            let score = isImmuneL1 ? -120 : bp * stab * mult * aggrWeight;
+            if (mv.id === 'fakeout') {
+              const activeTurns = ctx.selfActiveTurns?.[slotIdx] ?? 0;
+              score = activeTurns === 0 && !isImmuneL1 ? score + 95 : -140;
+            }
+            // Layer 3: Reward priority KO / survival when facing OHKO threat
+            if (threatL3.dangerScore >= 72 && threatL3.likelyOutsped && (moveData.priority ?? 0) > 0 && mult > 0) {
+              score += 42;
+            }
             if (
               mv.id === 'brickbreak' &&
               ctx.foeSideConditions.some(
@@ -603,7 +653,7 @@ export function chooseRivalAction(
               score += 75;
             }
             if (mv.id === 'explosion' || mv.id === 'selfdestruct') {
-              score = parseHpRatio(selfMon.condition) < 0.35 ? 140 : 15;
+              score = selfHpRatio < 0.35 ? 140 : 15;
             }
             // Diablo Anti-Exploit AI: relentlessly hunts weakened Pokémon to force Nuzlocke deaths!
             if (ctx.difficultyMode === 'nightmare') {
@@ -619,9 +669,21 @@ export function chooseRivalAction(
             } else {
               score += Math.random() * 8;
             }
+            const cmdStr = `move ${mv.slot} +${foeIdx + 1}`;
+            const flags = classifyMoveFlags(mv.id);
+            const foeHpPct = ctx.foeActiveHpPercent?.[foeIdx] ?? 100;
+            slotCandidates.push({
+              command: cmdStr,
+              moveId: mv.id,
+              isSwitch: false,
+              ...flags,
+              targetFoeSlot: foeIdx,
+              estimatedKoOnTarget: score >= 145 || (foeHpPct <= 35 && mult >= 1 && bp >= 60),
+              baseScore: score,
+            });
             if (score > bestScore) {
               bestScore = score;
-              bestCmd = `move ${mv.slot} +${foeIdx + 1}`;
+              bestCmd = cmdStr;
             }
           }
         } else {
@@ -671,9 +733,20 @@ export function chooseRivalAction(
                 : ctx.difficultyMode === 'standard'
                   ? Math.random() * 16
                   : Math.random() * 8;
+          const spreadCmd = `move ${mv.slot}`;
+          const spreadFlags = classifyMoveFlags(mv.id);
+          slotCandidates.push({
+            command: spreadCmd,
+            moveId: mv.id,
+            isSwitch: false,
+            ...spreadFlags,
+            targetFoeSlot: null,
+            estimatedKoOnTarget: score >= 145,
+            baseScore: score,
+          });
           if (score > bestScore) {
             bestScore = score;
-            bestCmd = `move ${mv.slot}`;
+            bestCmd = spreadCmd;
           }
         }
       }
@@ -692,7 +765,55 @@ export function chooseRivalAction(
         megaUsedThisTurn = true;
       }
 
+      if (slotCandidates.length === 0) {
+        slotCandidates.push({
+          command: bestCmd,
+          moveId: '',
+          isSwitch: bestCmd.startsWith('switch '),
+          isSpreadFriendlyFire: false,
+          isProtect: false,
+          isRedirection: false,
+          isSetupOrSpeed: false,
+          targetFoeSlot: null,
+          estimatedKoOnTarget: false,
+          baseScore: bestScore > -1e8 ? bestScore : 0,
+        });
+      }
+      doublesSlotCandidates.push(slotCandidates);
       commands.push(bestCmd);
+    }
+
+    // Layer 2: Joint Doubles Pair Optimizer (when no scripted boss override fired)
+    if (
+      ctx.format === 'doubles' &&
+      triggeredRules.length === 0 &&
+      !anySlotScripted &&
+      commands.length === 2 &&
+      doublesSlotCandidates.length === 2 &&
+      doublesSlotCandidates[0].length > 0 &&
+      doublesSlotCandidates[1].length > 0 &&
+      commands[0] !== 'pass' &&
+      commands[1] !== 'pass'
+    ) {
+      const joint = selectBestDoublesPairLayer2(
+        doublesSlotCandidates[0],
+        doublesSlotCandidates[1],
+        doublesSlotSpecies[0] ?? '',
+        doublesSlotSpecies[1] ?? '',
+        ctx.difficultyMode ?? 'kaizo',
+        ctx.npcPersonality
+      );
+      if (joint) {
+        // Preserve any mega suffix from slot 0 or 1
+        const s0Mega = commands[0].includes(' mega') ? ' mega' : '';
+        const s1Mega = !s0Mega && commands[1].includes(' mega') ? ' mega' : '';
+        commands[0] = joint[0].startsWith('move ') && s0Mega && !joint[0].includes(' mega')
+          ? `${joint[0]}${s0Mega}`
+          : joint[0];
+        commands[1] = joint[1].startsWith('move ') && s1Mega && !joint[1].includes(' mega')
+          ? `${joint[1]}${s1Mega}`
+          : joint[1];
+      }
     }
 
     return { command: commands.join(', '), triggeredRules };

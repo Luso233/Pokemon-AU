@@ -8,6 +8,42 @@ import type {
   ResolvedBattleConfig,
 } from '../types/game';
 import { callStructuredLLM, isLiveLLMConfigured } from './aiProvider';
+import {
+  buildRivalMindSummary,
+  createPlayerPatternMemory,
+  recordPlayerTurnBehavior,
+} from './tacticalAI4Layer';
+
+function deriveRivalMindFromSnapshot(
+  snapshot: BattleSnapshot,
+  config: ResolvedBattleConfig
+) {
+  const mem = createPlayerPatternMemory();
+  for (const entry of snapshot.log) {
+    const low = entry.text.toLowerCase();
+    const isP1Line = low.includes(config.playerName.toLowerCase()) || entry.kind === 'move';
+    if (!isP1Line) continue;
+    recordPlayerTurnBehavior(mem, {
+      usedProtect: low.includes('protect') || low.includes('detect') || low.includes('wide guard'),
+      usedSwitch: low.includes('entró al campo') || low.includes('envió a'),
+      usedSetup:
+        low.includes('swords dance') ||
+        low.includes('dragon dance') ||
+        low.includes('nasty plot') ||
+        low.includes('trick room') ||
+        low.includes('tailwind') ||
+        low.includes('curse'),
+      usedPriority:
+        low.includes('fake out') ||
+        low.includes('sucker punch') ||
+        low.includes('bullet punch') ||
+        low.includes('quick attack') ||
+        low.includes('extreme speed') ||
+        low.includes('grassy glide'),
+    });
+  }
+  return buildRivalMindSummary(mem, config.difficultyMode ?? 'kaizo');
+}
 
 /* ================= Compact Stateless Board Serializer (~350 tokens) ================= */
 
@@ -425,8 +461,13 @@ export async function generatePostGameReview(
   config: ResolvedBattleConfig,
   settings: AISettings
 ): Promise<PostGameReview> {
+  const rivalMind = deriveRivalMindFromSnapshot(snapshot, config);
+
   if (!isLiveLLMConfigured(settings)) {
-    return buildHeuristicPostGameReview(snapshot, config);
+    return {
+      ...buildHeuristicPostGameReview(snapshot, config),
+      rivalMind,
+    };
   }
 
   // Condense battle log into a single compact transcript for ONE LLM call
@@ -467,8 +508,12 @@ export async function generatePostGameReview(
         symbol: gradeToSymbol(kt.grade),
       })),
       improvements: (res.data.improvements ?? []).slice(0, 4),
+      rivalMind,
     };
   } catch {
-    return buildHeuristicPostGameReview(snapshot, config);
+    return {
+      ...buildHeuristicPostGameReview(snapshot, config),
+      rivalMind,
+    };
   }
 }

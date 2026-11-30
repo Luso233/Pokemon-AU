@@ -17,7 +17,10 @@ import { TeambuilderBriefing } from './components/TeambuilderBriefing';
 import { TeamEditorView } from './components/TeamEditorView';
 import { VersusModeView } from './components/VersusModeView';
 import { VisualNovelView } from './components/VisualNovelView';
+import { ImperialPokedexModal } from './components/ImperialPokedexModal';
+import prologueArchivistInk from './stories/prologue_archivist.ink?raw';
 import { loadAISettings, saveAISettings } from './engine/aiProvider';
+import { audioManager } from './engine/audioManager';
 import { InkVNRunner } from './engine/inkRunner';
 import {
   loadCloudProfile,
@@ -58,6 +61,8 @@ import {
   recruitHousePokemonToCustomSlot,
   releasePokemonInstance,
   resetSpeciesCustomizations,
+  resolveProtagonistCharId,
+  setProtagonistIdentity,
   resetStoryProgress,
   saveCurrentPartyAsTeam,
   saveLocalProfile,
@@ -143,6 +148,16 @@ export default function App() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [devModalOpen, setDevModalOpen] = useState(false);
   const [campModalOpen, setCampModalOpen] = useState(false);
+  const [imperialPokedexOpen, setImperialPokedexOpen] = useState(false);
+  const [audioMuted, setAudioMuted] = useState(() => audioManager.isMuted());
+
+  useEffect(() => {
+    if (screen === 'vn' || screen === 'battle') {
+      audioManager.playTrack(activeChapter.bgmTrack ?? 'wyndon_theme.mp3');
+    } else if (screen === 'home') {
+      audioManager.playTrack('title_theme.mp3');
+    }
+  }, [screen, activeChapter.bgmTrack]);
   const [recentSocialLinkAlerts, setRecentSocialLinkAlerts] = useState<
     Array<{ npcId: string; npcName: string; regionName: string }>
   >([]);
@@ -349,7 +364,11 @@ export default function App() {
     setProfile(fresh);
     setRecentSocialLinkAlerts([]);
     setSaveSlots(saveProfileToSlot(fresh, options.slotIndex));
-    startChapter(CHAPTERS[0], options.vnPacingMode);
+    if (options.vnPacingMode === 'skip-to-battle') {
+      startChapter(CHAPTERS[0], options.vnPacingMode);
+    } else {
+      setScreen('identity-prologue');
+    }
   };
 
   const handleStartNewGamePlus = () => {
@@ -1040,6 +1059,50 @@ export default function App() {
         onLaunchBattle={handleLaunchBattle}
       />
     );
+  } else if (screen === 'identity-prologue') {
+    const identityPrologueChapter: ChapterDefinition = {
+      ...CHAPTERS[0],
+      id: 'prologue-archivist-identity',
+      number: 'PRÓLOGO · ARCHIVO REAL',
+      title: 'El Espejo de la Corona (AZ & Ditto)',
+      inkSource: prologueArchivistInk,
+    };
+    view = (
+      <VisualNovelView
+        chapter={identityPrologueChapter}
+        vnPacingMode="full"
+        isBabyMode={profile.defaultDifficulty === 'baby' && !profile.devModeEnabled}
+        protagonistCharId={resolveProtagonistCharId(profile, profile.defaultDifficulty)}
+        onExitToChapters={() => setScreen('chapters')}
+        onFinishStory={(flags) => {
+          const genderRaw = String(flags.gender_choice ?? 'boy');
+          const pronounsRaw = String(flags.pronouns ?? 'el');
+          const portraitRaw = String(flags.portrait_variant ?? 'masculine');
+          const next = setProtagonistIdentity(profileRef.current, {
+            genderChoice:
+              genderRaw === 'girl' || genderRaw === 'something_else'
+                ? genderRaw
+                : 'boy',
+            pronouns:
+              pronounsRaw === 'ella' ||
+              pronounsRaw === 'elle' ||
+              pronounsRaw === 'they'
+                ? pronounsRaw
+                : 'el',
+            portraitVariant:
+              portraitRaw === 'feminine' ||
+              portraitRaw === 'androgynous' ||
+              portraitRaw === 'ditto-silhouette'
+                ? portraitRaw
+                : 'masculine',
+            completedIntro: true,
+          });
+          profileRef.current = next;
+          setProfile(next);
+          startChapter(CHAPTERS[0], next.vnPacingMode);
+        }}
+      />
+    );
   } else if (screen === 'vn') {
     view = (
       <VisualNovelView
@@ -1047,7 +1110,8 @@ export default function App() {
         resumeInkStateJson={suspendedInkState}
         persistedPartyState={persistedPartyState}
         vnPacingMode={profile.vnPacingMode}
-        isBabyMode={profile.defaultDifficulty === 'baby'}
+        isBabyMode={profile.defaultDifficulty === 'baby' && !profile.devModeEnabled}
+        protagonistCharId={resolveProtagonistCharId(profile, profile.defaultDifficulty)}
         onExitToChapters={() => setScreen('chapters')}
         onFinishStory={handleFinishVN}
         onTriggerMidStoryBattle={handleTriggerMidStoryBattle}
@@ -1211,6 +1275,33 @@ export default function App() {
         onRenameRival={handleRenameRival}
         onRecordConfession={handleRecordConfession}
       />
+      <ImperialPokedexModal
+        open={imperialPokedexOpen}
+        completedChapterIds={Object.entries(profile.completedChapters)
+          .filter(([, p]) => p?.completed)
+          .map(([id]) => id)}
+        onClose={() => setImperialPokedexOpen(false)}
+      />
+      {(screen === 'home' || screen === 'chapters') && (
+        <div className="fixed bottom-3 right-3 z-40 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setImperialPokedexOpen(true)}
+            title="Índice Real de Wyndon (Pokédex Imperial en 3 Tomos)"
+            className="rounded-full border border-amber-400/45 bg-slate-950/90 px-3 py-1.5 text-[11px] font-bold text-amber-200 shadow-lg backdrop-blur transition hover:border-amber-300 hover:bg-amber-500/20 cursor-pointer"
+          >
+            📖 Índice Real
+          </button>
+          <button
+            type="button"
+            onClick={() => setAudioMuted(audioManager.toggleMute())}
+            title={audioMuted ? 'Activar música (public/audio/bgm/)' : 'Silenciar música'}
+            className="rounded-full border border-slate-700/80 bg-slate-950/90 px-2.5 py-1.5 text-xs font-bold text-slate-200 shadow-lg backdrop-blur transition hover:border-amber-400/50 cursor-pointer"
+          >
+            {audioMuted ? '🔇' : '🔊'}
+          </button>
+        </div>
+      )}
     </>
   );
 }

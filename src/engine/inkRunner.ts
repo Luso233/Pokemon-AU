@@ -17,6 +17,7 @@ export interface VNDialogueLine {
   activeSide?: 'left' | 'right';
   pokemon?: string | null;
   mood?: string;
+  uiWidget?: 'pronoun_dropdown' | 'portrait_select' | null;
   battleTrigger?: InkBattleTrigger | null;
   rawTags: string[];
 }
@@ -38,6 +39,9 @@ export interface VNFrameState {
 
 const VALID_CHAR_IDS = new Set<CharacterId>([
   'prince',
+  'prince_feminine',
+  'prince_androgynous',
+  'prince_ditto',
   'prince_baby',
   'assassin',
   'champion',
@@ -69,8 +73,9 @@ const VALID_CHAR_IDS = new Set<CharacterId>([
 ]);
 
 function parseCharId(val: string): CharacterId | null {
-  const low = val.toLowerCase() as CharacterId;
-  if (VALID_CHAR_IDS.has(low)) return low;
+  const low = val.toLowerCase();
+  if (low === 'archivist') return 'royal_archivist';
+  if (VALID_CHAR_IDS.has(low as CharacterId)) return low as CharacterId;
   return null;
 }
 
@@ -95,6 +100,7 @@ function parseTags(
   pokemon?: string | null;
   side?: 'left' | 'right';
   mood?: string;
+  uiWidget?: 'pronoun_dropdown' | 'portrait_select' | null;
   battleTrigger?: InkBattleTrigger | null;
 } {
   let bg: SceneBackdropId = prevBg;
@@ -104,6 +110,7 @@ function parseTags(
   let pokemon: string | null | undefined;
   let side: 'left' | 'right' | undefined;
   let mood: string | undefined;
+  let uiWidget: 'pronoun_dropdown' | 'portrait_select' | null | undefined;
   let battleTrigger: InkBattleTrigger | null | undefined;
 
   for (const raw of tags ?? []) {
@@ -143,6 +150,11 @@ function parseTags(
       case 'mood':
         mood = value;
         break;
+      case 'ui':
+        if (value === 'pronoun_dropdown' || value === 'portrait_select') {
+          uiWidget = value;
+        }
+        break;
       case 'start_battle':
         battleTrigger = parseStartBattleValue(value);
         break;
@@ -151,7 +163,7 @@ function parseTags(
     }
   }
 
-  return { bg, speaker, char, clearChar, pokemon, side, mood, battleTrigger };
+  return { bg, speaker, char, clearChar, pokemon, side, mood, uiWidget, battleTrigger };
 }
 
 export class InkVNRunner {
@@ -264,6 +276,7 @@ export class InkVNRunner {
         activeSide: this.lastActiveSide,
         pokemon: this.lastPokemon,
         mood: parsed.mood,
+        uiWidget: parsed.uiWidget ?? null,
         battleTrigger: parsed.battleTrigger ?? null,
         rawTags,
       };

@@ -940,6 +940,14 @@ export function resolveChapter2BanquetBattle(
       bossAceWarning:
         'Doble As Nv. 130 con Ilusión (50/50 aleatorio en Turno 1). ¡Cuidado con apretar ataques súper eficaces a ciegas!',
     },
+    puzzleConditions: {
+      extractionVictoryTurns: 5,
+      extractionLabel:
+        '💼 Extracción del Maletín de Zacian · Sobrevive 5 turnos (o vence al Hombre Rata)',
+      biomeLabel: '💼 Banquete de Wyndon · Condición Alternativa: Extracción (5 Turnos)',
+      biomeCounterHint:
+        'No estás obligado a tumbar a los dos Zoroark Nv. 130: sobrevive 5 turnos con al menos 1 Pokémon en pie para asegurar el Maletín de Zacian y escapar.',
+    },
     scriptedEnemyRules,
     traces,
     flags,
@@ -1167,74 +1175,85 @@ export function resolvePuzzle1SunTrapBattle(
 
 
 
-/* ===================== Flashback Little Cup: Príncipe 6 años (Nv. 5) vs La Campeona (Nv. 6–7) ===================== */
+/* ===================== Flashback Little Cup: Príncipe 6 años (Nv. 5) vs Vespera (Nv. 6–7) ===================== */
 
 export function resolveChampionLittleCupBattle(
   flags: StoryFlags
 ): ResolvedBattleConfig {
-  const leadChoice = String(flags.lc_lead ?? 'larvesta');
+  const rawLead = String(flags.lc_lead ?? 'larvesta');
+  const leadChoice = rawLead === 'rookidee' ? 'riolu' : rawLead;
 
   let princeBlocks: ShowdownSetBlock[] = [
+    {
+      species: 'Deino',
+      item: 'Assault Vest',
+      ability: 'Hustle',
+      level: 5,
+      evs: '36 HP / 236 SpA / 236 Spe',
+      ivs: '0 Atk',
+      nature: 'Modest',
+      moves: ['Dark Pulse', 'Draco Meteor', 'Incinerate', 'Earth Power'],
+    },
     {
       species: 'Larvesta',
       item: 'Eviolite',
       ability: 'Flame Body',
       level: 5,
-      evs: '76 HP / 236 Def / 156 SpD / 36 Spe',
-      nature: 'Impish',
-      moves: ['Flare Blitz', 'U-turn', 'Will-O-Wisp', 'Morning Sun'],
+      evs: '76 HP / 156 Def / 36 SpD / 236 Spe',
+      nature: 'Jolly',
+      moves: ['Flare Blitz', 'Flame Charge', 'U-turn', 'Morning Sun'],
     },
     {
-      species: 'Growlithe',
-      item: 'Eviolite',
-      ability: 'Intimidate',
+      species: 'Munchlax',
+      item: 'Berry Juice',
+      ability: 'Gluttony',
       level: 5,
-      evs: '236 HP / 156 Def / 116 SpD',
-      nature: 'Impish',
-      moves: ['Flare Blitz', 'Crunch', 'Will-O-Wisp', 'Morning Sun'],
-    },
-    {
-      species: 'Rookidee',
-      item: 'Eviolite',
-      ability: 'Keen Eye',
-      level: 5,
-      evs: '196 HP / 156 Def / 156 SpD',
-      nature: 'Careful',
-      moves: ['Brave Bird', 'Bulk Up', 'Roost', 'Taunt'],
+      teraType: 'Ghost',
+      evs: '236 HP / 76 Def / 236 SpD',
+      nature: 'Sassy',
+      moves: ['Recycle', 'Body Slam', 'Counter', 'Curse'],
     },
     {
       species: 'Larvitar',
-      item: 'Berry Juice',
+      item: 'Flame Orb',
       ability: 'Guts',
       level: 5,
-      evs: '36 HP / 244 Atk / 36 Def / 196 Spe',
-      nature: 'Jolly',
-      moves: ['Dragon Dance', 'Rock Blast', 'Earthquake', 'Crunch'],
+      evs: '196 HP / 244 Atk / 36 Def',
+      nature: 'Adamant',
+      moves: ['Crunch', 'Earthquake', 'Stone Edge', 'Dragon Dance'],
     },
     {
-      species: 'Gible',
-      item: 'Choice Scarf',
-      ability: 'Rough Skin',
-      level: 5,
-      evs: '196 Atk / 36 Def / 36 SpD / 236 Spe',
-      nature: 'Jolly',
-      moves: ['Outrage', 'Earthquake', 'Rock Slide', 'Iron Head'],
-    },
-    {
-      species: 'Ralts',
+      species: 'Riolu',
       item: 'Focus Sash',
-      ability: 'Trace',
+      ability: 'Prankster',
       level: 5,
-      evs: '36 HP / 236 SpA / 236 Spe',
-      nature: 'Timid',
-      moves: ['Psyshock', 'Shadow Sneak', 'Will-O-Wisp', 'Destiny Bond'],
+      evs: '36 HP / 236 Atk / 236 Spe',
+      nature: 'Jolly',
+      moves: ['Close Combat', 'Swords Dance', 'Substitute', 'Bullet Punch'],
+    },
+    {
+      species: 'Pikachu',
+      gender: 'F',
+      item: 'Light Ball',
+      ability: 'Lightning Rod',
+      level: 5,
+      shiny: true,
+      teraType: 'Flying',
+      evs: '36 Atk / 236 SpA / 236 Spe',
+      nature: 'Hasty',
+      moves: ['Play Rough', 'Iron Tail', 'Thunderbolt', 'Quick Attack'],
     },
   ];
 
-  // Move chosen lead to slot 1
-  if (leadChoice === 'larvitar' || leadChoice === 'rookidee') {
-    const targetName = leadChoice === 'larvitar' ? 'Larvitar' : 'Rookidee';
-    const picked = princeBlocks.find((m) => m.species === targetName)!;
+  // Move chosen lead to slot 1 (default larvesta -> Larvesta lead)
+  const targetName =
+    leadChoice === 'larvitar'
+      ? 'Larvitar'
+      : leadChoice === 'riolu'
+        ? 'Riolu'
+        : 'Larvesta';
+  const picked = princeBlocks.find((m) => m.species === targetName);
+  if (picked) {
     princeBlocks = [
       picked,
       ...princeBlocks.filter((m) => m.species !== targetName),
@@ -1337,17 +1356,17 @@ export function resolveChampionLittleCupBattle(
       choiceLabel:
         leadChoice === 'larvitar'
           ? 'Abrir con Larvitar'
-          : leadChoice === 'rookidee'
-            ? 'Abrir con Rookidee'
+          : leadChoice === 'riolu'
+            ? 'Abrir con Riolu'
             : 'Abrir con Larvesta',
       flagKey: 'lc_lead',
       flagValue: leadChoice,
       effectTitle: `Lead elegido: ${
         leadChoice === 'larvitar'
-          ? 'Larvitar (Rock Blast vs Sturdy)'
-          : leadChoice === 'rookidee'
-            ? 'Rookidee (Taunt vs Stealth Rock)'
-            : 'Larvesta (Flame Body)'
+          ? 'Larvitar (Flame Orb + Guts)'
+          : leadChoice === 'riolu'
+            ? 'Riolu (Prankster + Focus Sash)'
+            : 'Larvesta (Flame Body + Eviolite)'
       }`,
       effectDetail:
         'Reordena tu equipo Nivel 5 para enfrentar a Onix Nv. 6 desde el Turno 1.',
@@ -1360,17 +1379,17 @@ export function resolveChampionLittleCupBattle(
       flagValue: '5-vs-6/7',
       effectTitle: 'Cap Little Cup roto: Nv. 5 vs Nv. 6–7',
       effectDetail:
-        'La Campeona usa 5 Pokémon Nv. 6 S-Tier y a su As Vullaby ★ Nv. 7. Guarda la Focus Sash de Ralts para Destiny Bond o busca un Dragon Dance con Larvitar.',
+        'Vespera usa 5 Pokémon Nv. 6 S-Tier y a su As Vullaby ★ Nv. 7. Aprovecha a Riolu (Focus Sash + Prankster), Pikachu ★ (Light Ball) o Munchlax Tera Ghost (Curse + Recycle + Counter).',
     },
     {
       id: 'lc-ai-trace',
       category: 'ai-script',
-      choiceLabel: 'Lección de La Campeona',
+      choiceLabel: 'Lección de Vespera',
       flagKey: 'lc_script',
       flagValue: 'onix-t1-sr',
       effectTitle: 'IA Scripteada: Onix abre con Stealth Rock en T1',
       effectDetail:
-        'Puedes frenar las rocas con Rookidee (Taunt) o castigar a Onix con Larvitar (Rock Blast) antes de que entre Vullaby ★.',
+        'Puedes presionar a Onix desde Turno 1 con Riolu (Close Combat / Substitute), Larvitar (Earthquake + Guts) o Deino especial antes de que entre Vullaby ★.',
     },
   ];
 
@@ -1381,11 +1400,11 @@ export function resolveChampionLittleCupBattle(
     formatLabel: 'Little Cup Nv. 5 vs Nv. 6–7',
     playerName: 'Príncipe (6 años)',
     playerCharId: 'prince',
-    rivalName: 'La Campeona',
-    rivalTitle: 'Meta S-Tier Little Cup · Nv. 6–7',
+    rivalName: 'Vespera',
+    rivalTitle: 'Campeona de Pokétopia · Meta LC Nv. 6–7',
     rivalCharId: 'champion',
     arenaTheme: 'royal-training-ground',
-    playerTeamSummary: 'Crías Nv. 5 (Larvesta, Growlithe, Rookidee, Larvitar, Gible, Ralts)',
+    playerTeamSummary: 'Crías Nv. 5 (Deino, Larvesta, Munchlax, Larvitar, Riolu, Pikachu ★)',
     rivalTeamSummary: 'Inteligencia parcial: 3/6 especies (Nv. 6 y Ace Nv. 7)',
     playerShowdownPaste: buildShowdownPaste(princeBlocks),
     rivalShowdownPaste: buildShowdownPaste(championBlocks),

@@ -10,6 +10,56 @@ export const SceneBackdrop: React.FC<SceneBackdropProps> = ({
   theme,
   className = '',
 }) => {
+  if (theme === 'wyndon-palace') {
+    return (
+      <div
+        className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}
+      >
+        <div className="absolute inset-0 bg-gradient-to-b from-[#170c1e] via-[#0e0a16] to-[#06050a]" />
+        <div className="absolute -top-24 left-1/2 h-96 w-[44rem] -translate-x-1/2 rounded-full bg-amber-500/20 blur-[120px]" />
+        <div className="absolute bottom-0 right-1/4 h-72 w-96 rounded-full bg-rose-700/22 blur-[110px]" />
+        <svg
+          className="absolute inset-0 h-full w-full opacity-25"
+          viewBox="0 0 1200 600"
+          preserveAspectRatio="none"
+        >
+          {[180, 360, 840, 1020].map((x) => (
+            <rect key={x} x={x} y="40" width="24" height="520" fill="#fbbf24" fillOpacity="0.14" />
+          ))}
+          <path d="M440 560 L440 220 Q600 90 760 220 L760 560" fill="none" stroke="#fbbf24" strokeOpacity="0.4" strokeWidth="3" />
+          <line x1="0" y1="520" x2="1200" y2="520" stroke="#f43f5e" strokeOpacity="0.3" strokeWidth="2" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (theme === 'royal-archives') {
+    return (
+      <div
+        className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}
+      >
+        <div className="absolute inset-0 bg-gradient-to-b from-[#14100b] via-[#0c0a08] to-[#050404]" />
+        <div className="absolute top-6 left-1/2 h-72 w-[34rem] -translate-x-1/2 rounded-full bg-amber-400/22 blur-[105px]" />
+        <div className="absolute bottom-0 left-1/3 h-64 w-96 rounded-full bg-orange-900/18 blur-[100px]" />
+        <svg
+          className="absolute inset-0 h-full w-full opacity-22"
+          viewBox="0 0 1200 600"
+          preserveAspectRatio="none"
+        >
+          {[100, 220, 340, 860, 980, 1100].map((x) => (
+            <line key={x} x1={x} y1="0" x2={x} y2="600" stroke="#d97706" strokeOpacity="0.25" strokeWidth="2" />
+          ))}
+          {[140, 260, 380].map((y) => (
+            <line key={y} x1="60" y1={y} x2="380" y2={y} stroke="#f59e0b" strokeOpacity="0.2" strokeWidth="2" />
+          ))}
+          {[140, 260, 380].map((y) => (
+            <line key={`r-${y}`} x1="820" y1={y} x2="1140" y2={y} stroke="#f59e0b" strokeOpacity="0.2" strokeWidth="2" />
+          ))}
+        </svg>
+      </div>
+    );
+  }
+
   if (theme === 'underground-ring') {
     return (
       <div

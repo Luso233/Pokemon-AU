@@ -426,6 +426,65 @@ export class ShowdownBattleController {
     return this.cloneSnapshot();
   }
 
+  /**
+   * Poder del Aura (1× per battle): scans all active rival Pokémon through the Fog of War
+   * to permanently reveal their true held item & ability on the HUD and battle log!
+   */
+  public triggerAuraPulse(): {
+    ok: boolean;
+    revealed: Array<{ species: string; item: string; ability: string }>;
+    message: string;
+  } {
+    if (this.state.auraPulseUsed || this.state.status === 'ended') {
+      return {
+        ok: false,
+        revealed: [],
+        message: 'El Pulso de Aura ya fue utilizado en este combate.',
+      };
+    }
+
+    const rivalSets = Teams.import(this.config.rivalShowdownPaste) ?? [];
+    const revealed: Array<{ species: string; item: string; ability: string }> = [];
+
+    for (const activeMon of this.state.p2.active) {
+      if (!activeMon || activeMon.fainted) continue;
+      const spId = toID(activeMon.species);
+      const matched = rivalSets.find(
+        (s) =>
+          toID(s.species) === spId ||
+          toID(Dex.species.get(s.species).baseSpecies) === spId
+      );
+      const trueItem = matched?.item || activeMon.item || 'Sin objeto';
+      const trueAbility = matched?.ability || activeMon.ability || 'Desconocida';
+
+      activeMon.item = trueItem;
+      activeMon.ability = trueAbility;
+      if (
+        trueAbility &&
+        !activeMon.possibleAbilities.includes(trueAbility)
+      ) {
+        activeMon.possibleAbilities = [trueAbility];
+      }
+      revealed.push({
+        species: activeMon.species,
+        item: trueItem,
+        ability: trueAbility,
+      });
+    }
+
+    this.state.auraPulseUsed = true;
+    const summary =
+      revealed.length > 0
+        ? revealed
+            .map((r) => `${r.species} [${r.ability} @ ${r.item}]`)
+            .join(' · ')
+        : 'Sin objetivos activos';
+    const message = `✨👁️ ¡PULSO DE AURA! Sientes la verdadera intención rival: ${summary}`;
+    this.pushLog('system', message);
+    this.emit();
+    return { ok: true, revealed, message };
+  }
+
   private cloneMon(m: PartyPokemonState): PartyPokemonState {
     const revealedMovesCopy: PartyPokemonState['revealedMoves'] = {};
     for (const [k, v] of Object.entries(m.revealedMoves)) {
@@ -2139,6 +2198,26 @@ export class ShowdownBattleController {
         if (this.state.turn === 1) {
           this.applyInitialBattleOverridesIfNeeded();
           this.emitNpcDialogue('onBattleStart', 'Inicio del duelo');
+        }
+        // Alternative Extraction / Survival Win Condition (e.g. Zacian Briefcase vs Rat-Man!)
+        const extractTurns = this.config.puzzleConditions?.extractionVictoryTurns;
+        if (
+          typeof extractTurns === 'number' &&
+          extractTurns > 0 &&
+          this.state.turn >= extractTurns &&
+          this.state.status !== 'ended' &&
+          this.state.p1.party.some((m) => !m.fainted)
+        ) {
+          const label =
+            this.config.puzzleConditions?.extractionLabel ||
+            `Extracción completada (${extractTurns} turnos sobrevividos)`;
+          this.pushLog(
+            'system',
+            `💼✨ ¡EXTRACCIÓN EXITOSA! ${label}. ¡Aseguraste el objetivo y escapaste con vida!`
+          );
+          this.state.status = 'ended';
+          this.state.winner = 'p1';
+          this.emit();
         }
         break;
       }

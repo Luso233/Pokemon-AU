@@ -1,5 +1,6 @@
 export type ScreenView =
   | 'home'
+  | 'identity-prologue'
   | 'chapters'
   | 'versus'
   | 'shop'
@@ -207,6 +208,8 @@ export interface PlayerSaveProfile {
   runName?: string;
   /** Custom player-chosen name for our recurring Edgy Rival / Mr. Tutorial Man (default: 'Locke'). */
   rivalName?: string;
+  /** Protagonist identity chosen with the Royal Archivist (AZ) + Ditto. */
+  protagonistIdentity?: ProtagonistIdentity;
   /** Active save slot index (1..5) in PokéRogue Save/Load system. */
   activeSaveSlot?: number;
   /** Narrative pacing preference chosen at New Game or Settings. */
@@ -395,6 +398,13 @@ export interface PostGameReview {
   };
   keyTurns: KeyTurnReview[];
   improvements: string[];
+  /** Layer-4 "Mente del Rival" telemetry: detected player habits & AI counter-adaptations. */
+  rivalMind?: {
+    headline: string;
+    playerHabitsDetected: string[];
+    aiAdaptations: string[];
+    layersActive: string[];
+  };
 }
 
 export type AffectionMode = 'off' | 'classic-rng' | 'tactical-limited';
@@ -447,8 +457,26 @@ export type SupportedFormatId =
   | 'gen1customgame'
   | (string & {});
 
+export type ProtagonistGenderChoice = 'boy' | 'girl' | 'something_else';
+export type ProtagonistPronouns = 'el' | 'ella' | 'elle' | 'they';
+export type ProtagonistPortraitVariant =
+  | 'masculine'
+  | 'feminine'
+  | 'androgynous'
+  | 'ditto-silhouette';
+
+export interface ProtagonistIdentity {
+  genderChoice: ProtagonistGenderChoice;
+  pronouns: ProtagonistPronouns;
+  portraitVariant: ProtagonistPortraitVariant;
+  completedIntro: boolean;
+}
+
 export type CharacterId =
   | 'prince'
+  | 'prince_feminine'
+  | 'prince_androgynous'
+  | 'prince_ditto'
   | 'prince_baby'
   | 'assassin'
   | 'champion'
@@ -536,6 +564,8 @@ export interface NpcDefinition {
 }
 
 export type SceneBackdropId =
+  | 'wyndon-palace'
+  | 'royal-archives'
   | 'wyndon-alleys'
   | 'clocktower-ruins'
   | 'aqueduct-tunnels'
@@ -674,6 +704,10 @@ export interface PuzzleConditions {
   pokemonModifiers?: PuzzlePokemonModifier[];
   /** Optional custom log announcement when Turn 0 conditions activate. */
   bannerLog?: string;
+  /** Alternative win condition (e.g. Zacian Briefcase Extraction vs Rat-Man): survive N turns with >=1 alive mon to win! */
+  extractionVictoryTurns?: number;
+  /** Human-readable extraction objective banner (e.g. "💼 Extracción del Maletín de Zacian · Sobrevive 5 turnos"). */
+  extractionLabel?: string;
 }
 
 export interface ScriptedEnemyRule {
@@ -808,6 +842,10 @@ export interface ChapterDefinition {
   rivalPreview: string;
   rivalProfile: RivalProfile;
   monotypeMatchup?: { playerType: string; rivalType: string };
+  /** Optional local BGM track filename (under `public/audio/bgm/`, e.g. 'wyndon_chase.mp3'). Fails silently if file is absent. */
+  bgmTrack?: string;
+  /** Optional heal-between-fights flag for back-to-back tournaments like Pokétopia Stargazer Cup. */
+  healBetweenFights?: boolean;
   inkSource: string;
   resolveBattleConfig: (flags: StoryFlags) => ResolvedBattleConfig;
   /** Optional resolver for Ink `# START_BATTLE: <battleId>` mid-story / Back-to-Back waves. */
@@ -1078,4 +1116,6 @@ export interface BattleSnapshot {
   emptyPlayerSlots?: number[];
   /** Number of times `📢 Llamar` (`shadowcall`) was used per lowercase species key on p1 during this battle (syncs Heart Gauge drop!). */
   shadowCallCounts?: Record<string, number>;
+  /** True once the Prince has used their 1×/battle Tactical Aura Pulse to reveal active foes' hidden items & abilities. */
+  auraPulseUsed?: boolean;
 }
