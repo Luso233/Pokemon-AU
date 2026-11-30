@@ -252,7 +252,7 @@ export const VisualNovelView: React.FC<VisualNovelViewProps> = ({
   );
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-between overflow-hidden bg-slate-950 text-slate-100">
+    <div className="relative flex min-h-[100dvh] h-[100dvh] flex-col justify-between overflow-x-hidden overflow-y-auto bg-slate-950 text-slate-100">
       <SceneBackdrop theme={bg} />
 
       {/* Top HUD Bar */}
@@ -518,10 +518,10 @@ export const VisualNovelView: React.FC<VisualNovelViewProps> = ({
       </div>
 
       {/* Choices + Dialogue Box */}
-      <div className="relative z-20 mx-auto w-full max-w-4xl px-4 pb-5 sm:px-6">
+      <div className="relative z-20 mx-auto w-full max-w-4xl px-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">
         {/* Branching Choices */}
         {!isTyping && frame.choices.length > 0 && (
-          <div className="animate-fade-in-up mb-3.5 space-y-2">
+          <div className="animate-fade-in-up mb-3 space-y-2">
             <div className="flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-wider text-amber-300">
               <GitBranch className="h-3.5 w-3.5" />
               Decisión táctica — afectará los equipos y la IA del combate
@@ -530,9 +530,9 @@ export const VisualNovelView: React.FC<VisualNovelViewProps> = ({
               <button
                 key={choice.index}
                 onClick={() => handleChoice(choice.index)}
-                className="group flex w-full items-center justify-between gap-4 rounded-2xl border border-amber-400/35 bg-slate-950/92 px-5 py-3 text-left text-sm font-medium text-slate-100 shadow-lg backdrop-blur-md transition hover:border-amber-400 hover:bg-amber-500/15 hover:text-white active:scale-[0.99] cursor-pointer"
+                className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-400/35 bg-slate-950/92 px-4 py-2.5 text-left text-xs font-medium text-slate-100 shadow-lg backdrop-blur-md transition hover:border-amber-400 hover:bg-amber-500/15 hover:text-white active:scale-[0.99] sm:px-5 sm:py-3 sm:text-sm cursor-pointer"
               >
-                <div className="flex items-center gap-3.5">
+                <div className="flex items-center gap-3">
                   <span className="font-mono-code flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-amber-400/40 bg-amber-500/15 text-xs font-bold text-amber-300 group-hover:bg-amber-400 group-hover:text-slate-950">
                     {idx + 1}
                   </span>
@@ -551,7 +551,7 @@ export const VisualNovelView: React.FC<VisualNovelViewProps> = ({
               handleAdvance();
             }
           }}
-          className="relative rounded-3xl border border-amber-400/35 bg-slate-950/92 p-5 shadow-2xl shadow-black/80 backdrop-blur-xl sm:p-6 cursor-pointer"
+          className="relative rounded-3xl border border-amber-400/35 bg-slate-950/92 p-4 shadow-2xl shadow-black/80 backdrop-blur-xl sm:p-6 cursor-pointer"
         >
           <div className="flex items-start gap-4">
             {activeSpeakerBust && (
@@ -607,7 +607,7 @@ export const VisualNovelView: React.FC<VisualNovelViewProps> = ({
                 </span>
               </div>
 
-              <p className="min-h-[3.75rem] text-base leading-relaxed text-slate-100 sm:text-lg">
+              <p className="min-h-[3.25rem] text-[15px] leading-relaxed text-slate-100 sm:min-h-[3.75rem] sm:text-lg">
                 {displayedText}
                 {isTyping && (
                   <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-amber-400 align-middle" />

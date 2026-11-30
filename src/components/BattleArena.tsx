@@ -578,9 +578,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     [config]
   );
 
+  const latestLogText = useMemo(() => {
+    if (!snapshot || snapshot.log.length === 0) return '';
+    for (let i = snapshot.log.length - 1; i >= 0; i--) {
+      const entry = snapshot.log[i];
+      if (entry.kind !== 'turn' && entry.text.trim()) return entry.text;
+    }
+    return snapshot.log[snapshot.log.length - 1]?.text ?? '';
+  }, [snapshot]);
+
   if (error) {
     return (
-      <div className="flex h-screen max-h-screen flex-col items-center justify-center overflow-hidden bg-slate-950 p-6 text-center">
+      <div className="flex h-[100dvh] max-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-slate-950 p-6 text-center">
         <p className="text-lg font-bold text-rose-400">
           Error al inicializar el combate
         </p>
@@ -597,7 +606,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   if (!snapshot) {
     return (
-      <div className="flex h-screen max-h-screen items-center justify-center overflow-hidden bg-slate-950 text-amber-300">
+      <div className="flex h-[100dvh] max-h-[100dvh] items-center justify-center overflow-hidden bg-slate-950 text-amber-300">
         Inicializando motor @pkmn/sim...
       </div>
     );
@@ -888,15 +897,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     { length: rivalRailCount },
     (_, i) => snapshot.p2.party[i] ?? null
   );
-
-  const latestLogText = useMemo(() => {
-    if (!snapshot || snapshot.log.length === 0) return '';
-    for (let i = snapshot.log.length - 1; i >= 0; i--) {
-      const entry = snapshot.log[i];
-      if (entry.kind !== 'turn' && entry.text.trim()) return entry.text;
-    }
-    return snapshot.log[snapshot.log.length - 1]?.text ?? '';
-  }, [snapshot]);
 
   return (
     /* Strict viewport lock on Desktop (`lg:`); natural `min-h-[100dvh]` on mobile/tablet so landscape never crushes sprites or move buttons! */
