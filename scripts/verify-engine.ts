@@ -5,8 +5,11 @@ import type { ChapterDefinition } from '../src/types/game';
 import { InkVNRunner } from '../src/engine/inkRunner';
 import {
   BLACK_APPENDIX_UB_DOSSIERS,
+  getFaunaImperialEntries,
   getFullEvolutionLineSpecies,
   getFullImperialPokedexEntries,
+  getMythicCodexFullEntries,
+  getUltraBeastFullEntries,
   IMPERIAL_REGION_ORDER,
   MYTHIC_CODEX_ENTRIES,
 } from '../src/data/imperialPokedex';
@@ -4116,6 +4119,39 @@ Bold Nature
   const japanCount = fullDex.filter((e) => e.worldBlocId === 'poke_japan').length;
   if (japanCount / fullDex.length > 0.18) {
     throw new Error(`Confederación Tohjo (poke_japan) is overcrowded: ${japanCount}/${fullDex.length}`);
+  }
+  // Verify strict 3-Tome split: ZERO UBs/Legendaries/Mythicals in Fauna; ALL Legendaries/Mythicals in Mythic (Arceus Tier 1 -> Phione Tier 5); ALL 11 UBs in UB Appendix!
+  const faunaOnly = getFaunaImperialEntries();
+  const mythicOnly = getMythicCodexFullEntries();
+  const ubOnly = getUltraBeastFullEntries();
+  if (
+    faunaOnly.some((e) => e.category === 'Ultra Beast' || e.category === 'Legendary' || e.category === 'Sub-Legendary' || e.category === 'Mythical') ||
+    mythicOnly.length < 90 ||
+    mythicOnly[0]?.species !== 'Arceus' ||
+    !mythicOnly.some((e) => e.species === 'Phione' && e.mythicTier === 5) ||
+    ubOnly.length !== 11
+  ) {
+    throw new Error(
+      `3-Tome separation mismatch: fauna=${faunaOnly.length}, mythic=${mythicOnly.length} (first=${mythicOnly[0]?.species}), ub=${ubOnly.length}`
+    );
+  }
+  // Verify evolution-line region consistency (e.g. Chewtle === Drednaw, and every non-Eevee non-regional evolution line matches its pre-evolution!)
+  const chewtle = byId.get('chewtle');
+  const drednaw = byId.get('drednaw');
+  if (!chewtle || !drednaw || chewtle.worldBlocId !== drednaw.worldBlocId) {
+    throw new Error(`Chewtle (${chewtle?.worldBlocId}) vs Drednaw (${drednaw?.worldBlocId}) region mismatch!`);
+  }
+  const eeveeFamily = new Set(['eevee', 'vaporeon', 'jolteon', 'flareon', 'espeon', 'umbreon', 'leafeon', 'glaceon', 'sylveon']);
+  for (const e of faunaOnly) {
+    const sp = Dex.species.get(e.species);
+    if (sp.forme || !sp.prevo) continue;
+    const prevoSp = Dex.species.get(sp.prevo);
+    if (prevoSp.forme) continue;
+    if (eeveeFamily.has(e.id)) continue;
+    const prevoEntry = byId.get(prevoSp.id);
+    if (prevoEntry && prevoEntry.worldBlocId !== e.worldBlocId) {
+      throw new Error(`Evolution line split across regions: ${prevoEntry.species} (${prevoEntry.worldBlocId}) -> ${e.species} (${e.worldBlocId})`);
+    }
   }
   // Verify fresh profile ONLY unlocks starter party evolutionary lines (no random Cottonee/Pikachu/Shedinja)
   // AND clearing ch1 expands Ceruledge's FULL evo line (Charcadet + Ceruledge + Armarouge)!

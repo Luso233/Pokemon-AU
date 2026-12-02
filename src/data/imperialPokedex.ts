@@ -537,6 +537,8 @@ export interface FullImperialPokedexEntry {
   species: string;
   imperialRegion: ImperialRegionOrderId;
   gen: number;
+  tome: 'fauna' | 'mythic' | 'ub';
+  mythicTier?: MythicFolkloreTier;
   types: string[];
   baseStats: {
     hp: number;
@@ -993,6 +995,65 @@ function buildShopSpeciesToBlocMap(): Map<string, WorldBlocId> {
   return map;
 }
 
+const EEVEE_BIOME_OVERRIDES: Record<string, BioOverride> = {
+  eevee: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Zorro fénec adaptable de Tohjo' },
+  vaporeon: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Evolución acuática de arrecifes del Pacífico' },
+  jolteon: { bloc: 'unova', habitat: 'north_america', basis: 'Evolución eléctrica de praderas tormentosas' },
+  flareon: { bloc: 'sand_crescent', habitat: 'middle_east_desert', basis: 'Evolución ígnea de dunas áridas' },
+  espeon: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Gato solar psíquico (Nekomata)' },
+  umbreon: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Zorro nocturno de bosques brumosos' },
+  leafeon: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Evolución fotosintética de selva tropical' },
+  glaceon: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Zorro ártico de tundra boreal' },
+  sylveon: { bloc: 'kalos', habitat: 'western_europe', basis: 'Hada de lazos de cortes europeas' },
+};
+
+const TIER_2_PILLARS = new Set([
+  'eternatus', 'xerneas', 'yveltal', 'zygarde', 'terapagos',
+  'necrozma', 'solgaleo', 'lunala', 'dialga', 'palkia', 'giratina',
+  'rayquaza', 'groudon', 'kyogre',
+]);
+
+const TIER_3_SOVEREIGNS = new Set([
+  'zacian', 'zamazenta', 'calyrex', 'reshiram', 'zekrom', 'kyurem',
+  'hooh', 'lugia', 'mewtwo', 'deoxys', 'darkrai', 'cresselia',
+  'mew', 'celebi', 'jirachi', 'hoopa', 'koraidon', 'miraidon',
+]);
+
+const TIER_5_CRYPTIDS = new Set([
+  'kubfu', 'typenull', 'silvally', 'cosmog', 'cosmoem',
+  'victini', 'keldeo', 'meloetta', 'genesect', 'magearna',
+  'meltan', 'melmetal', 'shaymin', 'manaphy', 'phione', 'pecharunt',
+]);
+
+function resolveMythicFolkloreTier(
+  sp: ReturnType<typeof Dex.species.get>,
+  mythicMap: Map<string, MythicCodexEntry>
+): MythicFolkloreTier {
+  const id = toID(sp.name);
+  const baseId = toID(sp.baseSpecies || sp.name);
+  const curated = mythicMap.get(id) ?? mythicMap.get(baseId);
+  if (curated) return curated.tier;
+  if (baseId === 'arceus') return 1;
+  if (TIER_2_PILLARS.has(baseId)) return 2;
+  if (TIER_3_SOVEREIGNS.has(baseId)) return 3;
+  if (TIER_5_CRYPTIDS.has(baseId)) return 5;
+  return 4;
+}
+
+let cachedRootBioOverrideMap: Map<string, BioOverride> | null = null;
+
+function getRootBioOverrideMap(): Map<string, BioOverride> {
+  if (cachedRootBioOverrideMap) return cachedRootBioOverrideMap;
+  const map = new Map<string, BioOverride>();
+  for (const [key, val] of Object.entries(ANIMAL_LINE_BIO_OVERRIDES)) {
+    const rootId = getRootSpeciesId(key);
+    if (!map.has(rootId)) map.set(rootId, val);
+    if (!map.has(key)) map.set(key, val);
+  }
+  cachedRootBioOverrideMap = map;
+  return map;
+}
+
 function resolveBiogeography(
   sp: ReturnType<typeof Dex.species.get>,
   rootId: string,
@@ -1001,6 +1062,8 @@ function resolveBiogeography(
 ): BioOverride & { isArtificial: boolean } {
   const id = toID(sp.name);
   const baseId = toID(sp.baseSpecies || sp.name);
+  const rootSp = Dex.species.get(rootId);
+  const effectiveSp = rootSp.exists ? rootSp : sp;
   const isArtificial = ARTIFICIAL_ROOT_IDS.has(rootId) || ARTIFICIAL_ROOT_IDS.has(baseId);
 
   // 1. Canonical Legendaries / Mythicals / Ultra Beasts
@@ -1033,14 +1096,20 @@ function resolveBiogeography(
     return { bloc: 'paldea', habitat: 'iberia_mediterranean', basis: `Forma regional de Paldea (${sp.types.join('/')})`, isArtificial };
   }
 
-  // 2. Curated Animal-Basis Evolution-Line Override
-  const animalOverride = ANIMAL_LINE_BIO_OVERRIDES[id] ?? ANIMAL_LINE_BIO_OVERRIDES[baseId] ?? ANIMAL_LINE_BIO_OVERRIDES[rootId];
+  // Eevee evolutionary line exception: each Eeveelution adapts to its elemental Earth biome!
+  if (rootId === 'eevee' && EEVEE_BIOME_OVERRIDES[baseId]) {
+    return { ...EEVEE_BIOME_OVERRIDES[baseId], isArtificial: false };
+  }
+
+  // 2. Curated Animal-Basis Evolution-Line Override (indexed by rootId so baby/mid/final ALL share 1 region!)
+  const rootBioMap = getRootBioOverrideMap();
+  const animalOverride = rootBioMap.get(rootId) ?? rootBioMap.get(baseId) ?? rootBioMap.get(id);
   if (animalOverride) {
     return { ...animalOverride, isArtificial };
   }
 
-  // 3. Exact Shop Regional Fauna Pool match (ensures 100% alignment with in-game unlock!)
-  const shopBloc = shopBlocMap.get(id) ?? shopBlocMap.get(baseId) ?? shopBlocMap.get(rootId);
+  // 3. Exact Shop Regional Fauna Pool match (keyed by rootId first so pre-evo & evo NEVER split regions!)
+  const shopBloc = shopBlocMap.get(rootId) ?? shopBlocMap.get(baseId) ?? shopBlocMap.get(id);
   if (shopBloc) {
     const habitat = isArtificial ? 'artificial_urban' : WORLD_BLOC_TO_HABITAT[shopBloc];
     return {
@@ -1053,51 +1122,53 @@ function resolveBiogeography(
     };
   }
 
-  // 4. Deterministic Biome + Type distribution across ALL 18 blocs (never dumping everything into Tohjo!)
-  const types = sp.types;
+  // 4. Deterministic Biome + Type distribution computed on ROOT species (`effectiveSp`)
+  //    so 100% of every evolutionary line (e.g. Chewtle → Drednaw) shares the EXACT SAME region!
+  const types = effectiveSp.types;
+  const num = effectiveSp.num;
+  const gen = effectiveSp.gen;
   let bloc: WorldBlocId;
   if (types.includes('Ice')) {
-    bloc = sp.num % 2 === 0 ? 'poke_canada' : 'northern_steppe';
+    bloc = num % 2 === 0 ? 'poke_canada' : 'northern_steppe';
   } else if (types.includes('Ground') || (types.includes('Rock') && category !== 'Fossil')) {
-    bloc = sp.num % 3 === 0 ? 'sand_crescent' : sp.num % 3 === 1 ? 'andes_plata' : 'poke_africa';
+    bloc = num % 3 === 0 ? 'sand_crescent' : num % 3 === 1 ? 'andes_plata' : 'poke_africa';
   } else if (category === 'Fossil') {
     const fossilBlocs: WorldBlocId[] = ['andes_plata', 'poke_africa', 'sand_crescent', 'poke_canada', 'galar_empire'];
-    bloc = fossilBlocs[sp.num % fossilBlocs.length];
+    bloc = fossilBlocs[num % fossilBlocs.length];
   } else if (isArtificial) {
     const artBlocs: WorldBlocId[] = ['galar_empire', 'unova', 'kalos', 'northern_steppe', 'poke_japan'];
-    bloc = artBlocs[sp.num % artBlocs.length];
-  } else if (sp.gen === 8) {
+    bloc = artBlocs[num % artBlocs.length];
+  } else if (gen === 8) {
     bloc = 'galar_empire';
-  } else if (sp.gen === 6) {
+  } else if (gen === 6) {
     bloc = 'kalos';
-  } else if (sp.gen === 9) {
+  } else if (gen === 9) {
     bloc = 'paldea';
-  } else if (sp.gen === 7) {
+  } else if (gen === 7) {
     bloc = 'alola';
-  } else if (sp.gen === 5) {
+  } else if (gen === 5) {
     bloc = 'unova';
   } else if (types.includes('Grass') || types.includes('Bug')) {
-    bloc = sp.num % 3 === 0 ? 'amazonia_veracruz' : sp.num % 3 === 1 ? 'monsoon_archipelago' : 'aztlan_caribe';
+    bloc = num % 3 === 0 ? 'amazonia_veracruz' : num % 3 === 1 ? 'monsoon_archipelago' : 'aztlan_caribe';
   } else if (types.includes('Water')) {
     const waterBlocs: WorldBlocId[] = ['poke_australia', 'alola', 'aztlan_caribe', 'monsoon_archipelago', 'poke_japan'];
-    bloc = waterBlocs[sp.num % waterBlocs.length];
+    bloc = waterBlocs[num % waterBlocs.length];
   } else if (types.includes('Fire') || types.includes('Fighting')) {
     const fireBlocs: WorldBlocId[] = ['poke_india', 'poke_china', 'free_savanna', 'sand_crescent'];
-    bloc = fireBlocs[sp.num % fireBlocs.length];
+    bloc = fireBlocs[num % fireBlocs.length];
   } else if (types.includes('Poison') || types.includes('Dark')) {
     const darkBlocs: WorldBlocId[] = ['monsoon_archipelago', 'poke_australia', 'sand_crescent', 'galar_empire'];
-    bloc = darkBlocs[sp.num % darkBlocs.length];
+    bloc = darkBlocs[num % darkBlocs.length];
   } else if (types.includes('Psychic') || types.includes('Fairy')) {
     const mysticBlocs: WorldBlocId[] = ['kalos', 'poke_india', 'poke_china', 'aztlan_caribe'];
-    bloc = mysticBlocs[sp.num % mysticBlocs.length];
+    bloc = mysticBlocs[num % mysticBlocs.length];
   } else if (types.includes('Ghost') || types.includes('Dragon')) {
     const dracoBlocs: WorldBlocId[] = ['aztlan_caribe', 'poke_china', 'andes_plata', 'poke_japan'];
-    bloc = dracoBlocs[sp.num % dracoBlocs.length];
+    bloc = dracoBlocs[num % dracoBlocs.length];
   } else if (types.includes('Electric') || types.includes('Steel')) {
     const techBlocs: WorldBlocId[] = ['unova', 'northern_steppe', 'galar_empire', 'free_savanna'];
-    bloc = techBlocs[sp.num % techBlocs.length];
+    bloc = techBlocs[num % techBlocs.length];
   } else {
-    // Normal / Flying fauna spread naturally across grasslands, forests & plains worldwide
     const globalPlains: WorldBlocId[] = [
       'unova',
       'free_savanna',
@@ -1110,7 +1181,7 @@ function resolveBiogeography(
       'poke_china',
       'poke_japan',
     ];
-    bloc = globalPlains[sp.num % globalPlains.length];
+    bloc = globalPlains[num % globalPlains.length];
   }
 
   const habitat = isArtificial ? 'artificial_urban' : WORLD_BLOC_TO_HABITAT[bloc];
@@ -1118,8 +1189,8 @@ function resolveBiogeography(
     bloc,
     habitat,
     basis: isArtificial
-      ? `Entidad artificial / urbana (${types.join('/')})`
-      : `Fauna ${types.join('/')} · ${REAL_WORLD_HABITAT_META[habitat].shortLabel}`,
+      ? `Entidad artificial / urbana (${sp.types.join('/')})`
+      : `Fauna ${sp.types.join('/')} · ${REAL_WORLD_HABITAT_META[habitat].shortLabel}`,
     isArtificial,
   };
 }
@@ -1187,6 +1258,13 @@ export function getFullImperialPokedexEntries(): FullImperialPokedexEntry[] {
 
     const featured = FEATURED_FAUNA_PROPAGANDA[id] ?? FEATURED_FAUNA_PROPAGANDA[toID(sp.baseSpecies || sp.name)];
     const mythic = mythicMap.get(id) ?? mythicMap.get(toID(sp.baseSpecies || sp.name));
+    const tome: 'fauna' | 'mythic' | 'ub' =
+      category === 'Ultra Beast'
+        ? 'ub'
+        : category === 'Legendary' || category === 'Sub-Legendary' || category === 'Mythical'
+          ? 'mythic'
+          : 'fauna';
+    const mythicTier = tome === 'mythic' ? resolveMythicFolkloreTier(sp, mythicMap) : undefined;
 
     rawEntries.push({
       id,
@@ -1197,6 +1275,8 @@ export function getFullImperialPokedexEntries(): FullImperialPokedexEntry[] {
       lineAnchorNum,
       formeRank,
       gen: sp.gen,
+      tome,
+      mythicTier,
       types: [...sp.types],
       baseStats: {
         hp: sp.baseStats.hp,
@@ -1244,4 +1324,52 @@ export function getFullImperialPokedexEntries(): FullImperialPokedexEntry[] {
   });
 
   return cachedFullImperialDex;
+}
+
+let cachedFaunaEntries: FullImperialPokedexEntry[] | null = null;
+let cachedMythicEntries: FullImperialPokedexEntry[] | null = null;
+let cachedUbEntries: FullImperialPokedexEntry[] | null = null;
+
+/**
+ * Tomo I — Fauna Imperial: ONLY mortal/non-legendary/non-UB species (zero Legendaries, Mythicals, or UBs!),
+ * re-indexed cleanly from IMP #0001 (Grookey) onward.
+ */
+export function getFaunaImperialEntries(): FullImperialPokedexEntry[] {
+  if (cachedFaunaEntries) return cachedFaunaEntries;
+  cachedFaunaEntries = getFullImperialPokedexEntries()
+    .filter((e) => e.tome === 'fauna')
+    .map((e, idx) => ({ ...e, imperialNum: idx + 1 }));
+  return cachedFaunaEntries;
+}
+
+/**
+ * Tomo II — Códice Mítico: ALL Legendary, Sub-Legendary & Mythical species ordered by the
+ * 5-tier folklore hierarchy (I. Arceus → V. Phione) and Eurocentric Imperial Region within each tier.
+ */
+export function getMythicCodexFullEntries(): FullImperialPokedexEntry[] {
+  if (cachedMythicEntries) return cachedMythicEntries;
+  cachedMythicEntries = getFullImperialPokedexEntries()
+    .filter((e) => e.tome === 'mythic')
+    .sort((a, b) => {
+      const ta = a.mythicTier ?? 4;
+      const tb = b.mythicTier ?? 4;
+      if (ta !== tb) return ta - tb;
+      const ra = IMPERIAL_REGION_ORDER.indexOf(a.imperialRegion);
+      const rb = IMPERIAL_REGION_ORDER.indexOf(b.imperialRegion);
+      if (ra !== rb) return ra - rb;
+      return a.nationalNum - b.nationalNum || a.species.localeCompare(b.species);
+    })
+    .map((e, idx) => ({ ...e, imperialNum: idx + 1 }));
+  return cachedMythicEntries;
+}
+
+/**
+ * Tomo III — Apéndice Negro (UB): ALL Ultra Beasts exclusively (hidden until their UB Hunt chapter is cleared).
+ */
+export function getUltraBeastFullEntries(): FullImperialPokedexEntry[] {
+  if (cachedUbEntries) return cachedUbEntries;
+  cachedUbEntries = getFullImperialPokedexEntries()
+    .filter((e) => e.tome === 'ub')
+    .map((e, idx) => ({ ...e, imperialNum: idx + 1 }));
+  return cachedUbEntries;
 }
