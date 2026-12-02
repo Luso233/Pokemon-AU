@@ -1600,157 +1600,155 @@ export function resolveDuel1Honor1v1Battle(
   };
 }
 
-/* ===================== Capítulo 02: Choque de Estandartes (gen9monotype · Acero vs Siniestro) ===================== */
+/* ===================== Puzzle Monotype: Choque de Estandartes (gen9monotype · Eléctrico vs Tierra) ===================== */
 
 export function resolveChapter2MonotypeBattle(
   flags: StoryFlags
 ): ResolvedBattleConfig {
   const doctrine = String(flags.steel_doctrine ?? 'scarf_gholdengo');
 
+  // Player: Monotype ELECTRIC (desventaja de tipo brutal vs Tierra, pero repleto de sinergias anti-Tierra!)
   const playerBlocks: ShowdownSetBlock[] = [
     {
-      species: 'Corviknight',
-      item: 'Rocky Helmet',
-      ability: 'Pressure',
+      species: 'Rotom-Wash',
+      item: 'Leftovers',
+      ability: 'Levitate',
       level: 100,
-      evs: '252 HP / 252 Def / 4 SpD',
-      nature: 'Impish',
-      moves: ['Brave Bird', 'Body Press', 'Defog', 'Roost'],
+      evs: '252 HP / 212 Def / 44 Spe',
+      nature: 'Bold',
+      ivs: '0 Atk',
+      moves: ['Hydro Pump', 'Will-O-Wisp', 'Volt Switch', 'Pain Split'],
     },
     {
-      species: 'Heatran',
-      item: doctrine === 'bulky_steel' ? 'Leftovers' : 'Air Balloon',
-      ability: 'Flash Fire',
+      species: 'Zapdos',
+      item: 'Heavy-Duty Boots',
+      ability: 'Static',
       level: 100,
       evs:
         doctrine === 'bulky_steel'
-          ? '252 HP / 4 SpA / 252 SpD'
+          ? '248 HP / 220 Def / 40 Spe'
           : '252 SpA / 4 SpD / 252 Spe',
-      nature: doctrine === 'bulky_steel' ? 'Calm' : 'Timid',
+      nature: doctrine === 'bulky_steel' ? 'Bold' : 'Timid',
       ivs: '0 Atk',
-      moves:
-        doctrine === 'bulky_steel'
-          ? ['Magma Storm', 'Earth Power', 'Protect', 'Stealth Rock']
-          : ['Magma Storm', 'Earth Power', 'Flash Cannon', 'Stealth Rock'],
+      moves: ['Hurricane', 'Heat Wave', 'Volt Switch', 'Roost'],
     },
     {
-      species: 'Gholdengo',
-      item: doctrine === 'bulky_steel' ? 'Leftovers' : 'Choice Scarf',
-      ability: 'Good as Gold',
+      species: 'Kilowattrel',
+      item: 'Focus Sash',
+      ability: 'Volt Absorb',
       level: 100,
       evs: '252 SpA / 4 SpD / 252 Spe',
       nature: 'Timid',
       ivs: '0 Atk',
-      moves:
-        doctrine === 'bulky_steel'
-          ? ['Make It Rain', 'Shadow Ball', 'Nasty Plot', 'Recover']
-          : ['Make It Rain', 'Shadow Ball', 'Focus Blast', 'Trick'],
+      moves: ['Hurricane', 'Air Slash', 'Tailwind', 'U-turn'],
     },
     {
-      species: 'Archaludon',
+      species: 'Iron Hands',
       item: 'Assault Vest',
-      ability: 'Stamina',
-      level: 100,
-      evs: '252 HP / 4 Def / 252 SpA',
-      nature: 'Modest',
-      ivs: '0 Atk',
-      moves: ['Draco Meteor', 'Flash Cannon', 'Body Press', 'Thunderbolt'],
-    },
-    {
-      species: 'Iron Treads',
-      item: 'Leftovers',
       ability: 'Quark Drive',
       level: 100,
-      evs: '252 Atk / 4 SpD / 252 Spe',
-      nature: 'Jolly',
-      moves: ['Earthquake', 'Iron Head', 'Rapid Spin', 'Knock Off'],
+      evs: '248 HP / 252 Atk / 8 SpD',
+      nature: 'Adamant',
+      moves: ['Ice Punch', 'Drain Punch', 'Close Combat', 'Heavy Slam'],
     },
     {
-      species: 'Scizor',
-      item: 'Choice Band',
-      ability: 'Technician',
+      species: 'Raichu-Alola',
+      item: doctrine === 'bulky_steel' ? 'Focus Sash' : 'Life Orb',
+      ability: 'Surge Surfer',
       level: 100,
-      evs: '252 Atk / 4 Def / 252 Spe',
-      nature: 'Adamant',
-      moves: ['Bullet Punch', 'U-turn', 'Close Combat', 'Knock Off'],
+      evs: '252 SpA / 4 SpD / 252 Spe',
+      nature: 'Timid',
+      ivs: '0 Atk',
+      moves: ['Grass Knot', 'Surf', 'Psychic', 'Nasty Plot'],
+    },
+    {
+      species: 'Magnezone',
+      item: 'Air Balloon',
+      ability: 'Sturdy',
+      level: 100,
+      evs: '248 HP / 252 Def / 8 SpA',
+      nature: 'Bold',
+      ivs: '0 Atk',
+      moves: ['Flash Cannon', 'Body Press', 'Iron Defense', 'Volt Switch'],
     },
   ];
 
+  // Rival: Monotype GROUND (uno de los arquetipos más dominantes y temidos de Smogon Monotype!)
   const rivalBlocks: ShowdownSetBlock[] = [
     {
-      species: 'Samurott-Hisui',
-      item: 'Focus Sash',
-      ability: 'Sharpness',
-      level: 100,
-      evs: '252 Atk / 4 SpD / 252 Spe',
-      nature: 'Jolly',
-      moves: ['Ceaseless Edge', 'Razor Shell', 'Sacred Sword', 'Aqua Jet'],
-    },
-    {
-      species: 'Ting-Lu',
+      species: 'Hippowdon',
       item: 'Leftovers',
-      ability: 'Vessel of Ruin',
-      level: 100,
-      evs: '252 HP / 4 Def / 252 SpD',
-      nature: 'Careful',
-      moves: ['Earthquake', 'Ruination', 'Stealth Rock', 'Whirlwind'],
-    },
-    {
-      species: 'Meowscarada',
-      item: 'Choice Scarf',
-      ability: 'Protean',
-      level: 100,
-      evs: '252 Atk / 4 SpD / 252 Spe',
-      nature: 'Jolly',
-      moves: ['Flower Trick', 'Knock Off', 'U-turn', 'Triple Axel'],
-    },
-    {
-      species: 'Mandibuzz',
-      item: 'Heavy-Duty Boots',
-      ability: 'Overcoat',
-      level: 100,
-      evs: '248 HP / 252 Def / 8 SpD',
-      nature: 'Impish',
-      moves: ['Foul Play', 'U-turn', 'Defog', 'Roost'],
-    },
-    {
-      species: 'Greninja',
-      item: 'Life Orb',
-      ability: 'Protean',
-      level: 100,
-      evs: '252 SpA / 4 SpD / 252 Spe',
-      nature: 'Timid',
-      ivs: '0 Atk',
-      moves: ['Hydro Pump', 'Dark Pulse', 'Ice Beam', 'Extrasensory'],
-    },
-    {
-      species: 'Sableye',
-      item: 'Leftovers',
-      ability: 'Prankster',
+      ability: 'Sand Stream',
       level: 100,
       evs: '252 HP / 252 Def / 4 SpD',
       nature: 'Impish',
-      moves: ['Will-O-Wisp', 'Knock Off', 'Encore', 'Recover'],
+      moves: ['Stealth Rock', 'Earthquake', 'Slack Off', 'Whirlwind'],
+    },
+    {
+      species: 'Excadrill',
+      item: 'Life Orb',
+      ability: 'Sand Rush',
+      level: 100,
+      evs: '252 Atk / 4 SpD / 252 Spe',
+      nature: 'Jolly',
+      moves: ['Earthquake', 'Iron Head', 'Rock Slide', 'Swords Dance'],
+    },
+    {
+      species: 'Landorus-Therian',
+      item: 'Choice Scarf',
+      ability: 'Intimidate',
+      level: 100,
+      evs: '252 Atk / 4 SpD / 252 Spe',
+      nature: 'Jolly',
+      moves: ['Earthquake', 'Stone Edge', 'U-turn', 'Crunch'],
+    },
+    {
+      species: 'Great Tusk',
+      item: 'Heavy-Duty Boots',
+      ability: 'Protosynthesis',
+      level: 100,
+      evs: '252 Atk / 4 Def / 252 Spe',
+      nature: 'Jolly',
+      moves: ['Headlong Rush', 'Close Combat', 'Ice Spinner', 'Rapid Spin'],
+    },
+    {
+      species: 'Gastrodon',
+      item: 'Heavy-Duty Boots',
+      ability: 'Storm Drain',
+      level: 100,
+      evs: '252 HP / 4 Def / 252 SpD',
+      nature: 'Calm',
+      ivs: '0 Atk',
+      moves: ['Earth Power', 'Ice Beam', 'Recover', 'Clear Smog'],
+    },
+    {
+      species: 'Clodsire',
+      item: 'Black Sludge',
+      ability: 'Water Absorb',
+      level: 100,
+      evs: '252 HP / 4 Def / 252 SpD',
+      nature: 'Careful',
+      moves: ['Earthquake', 'Poison Jab', 'Recover', 'Spikes'],
     },
   ];
 
   const scriptedEnemyRules: ScriptedEnemyRule[] = [
     {
-      id: 'mono-t1-samurott-edge',
+      id: 'mono-t1-hippo-sr',
       turn: 1,
-      actorSpecies: 'Samurott-Hisui',
-      forceMoveId: 'ceaselessedge',
-      once: true,
-      description: 'Turno 1 Monotype: Samurott-Hisui abre colocando Púas con Ceaseless Edge.',
-      tauntLine: '«¡Llenen el campo de púas! ¡Samurott, Tajo Metralla!»',
-    },
-    {
-      id: 'mono-tinglu-sr',
-      actorSpecies: 'Ting-Lu',
+      actorSpecies: 'Hippowdon',
       forceMoveId: 'stealthrock',
       once: true,
-      description: 'Entrada de Ting-Lu: busca colocar Stealth Rock contra tu equipo Acero.',
-      tauntLine: '«Tu armadura pesará el doble con Trampa Rocas. ¡Ting-Lu!»',
+      description: 'Turno 1 Monotype: Hippowdon desata Arena y coloca Stealth Rock contra tus Voladores.',
+      tauntLine: '«¡Que la arena trague tus rayos! ¡Hippowdon, Trampa Rocas!»',
+    },
+    {
+      id: 'mono-clodsire-spikes',
+      actorSpecies: 'Clodsire',
+      forceMoveId: 'spikes',
+      once: true,
+      description: 'Entrada de Clodsire: absorbe Agua y siembra Púas para castigar tus pivotes.',
+      tauntLine: '«¿Agua contra mi estandarte? Clodsire la bebe entera. ¡Púas!»',
     },
   ];
 
@@ -1758,29 +1756,29 @@ export function resolveChapter2MonotypeBattle(
     chapterId: 'ch2-monotype-banners',
     format: 'singles',
     formatId: 'gen9monotype',
-    formatLabel: '6v6 Singles · Monotype',
+    formatLabel: 'Puzzle Monotype · Eléctrico vs Tierra',
     interactiveTeamPreview: true,
     openTeamsheet: false,
     playerName: 'Príncipe Heredero',
     playerCharId: 'prince',
-    rivalName: 'Comandante Siniestro',
-    rivalTitle: 'Casa Rebelde del Estandarte Oscuro',
+    rivalName: 'Comandante Telúrico',
+    rivalTitle: 'Casa Rebelde · Monotype Tierra (Arena)',
     rivalCharId: 'dark_commander',
     arenaTheme: 'banner-battlefield',
-    playerTeamSummary: 'Monotype Acero: Corviknight, Heatran, Gholdengo, Archaludon, Iron Treads, Scizor',
-    rivalTeamSummary: 'Monotype Siniestro (6 especies visibles en Team Preview)',
+    playerTeamSummary: 'Monotype Eléctrico (Sinergias Anti-Tierra): Rotom-Wash, Zapdos, Kilowattrel, Iron Hands, Raichu-Alola, Magnezone',
+    rivalTeamSummary: 'Monotype Tierra Meta (Arena + Storm Drain + Water Absorb · 6 visibles en Team Preview)',
     playerShowdownPaste: buildShowdownPaste(playerBlocks),
     rivalShowdownPaste: buildShowdownPaste(rivalBlocks),
     rivalIntel: {
       visibleSpeciesCount: 6,
       totalSlots: 6,
-      intelLabel: 'Monotype Acero vs. Siniestro',
+      intelLabel: 'Puzzle Monotype · Eléctrico vs. Tierra',
       intelNote:
-        'En gen9monotype oficial ambos equipos comparten un único tipo obligatorio. Elegirás tu Lead (1 de 6) en Team Preview.',
+        'Peleas en desventaja de tipo (Eléctrico vs. Tierra Meta). Aprovecha tus inmunidades a Tierra (Rotom-Wash, Zapdos, Kilowattrel, Magnezone @ Air Balloon), Grass Knot (Raichu-Alola) e Ice Punch (Iron Hands).',
       levelCap: 100,
       hasBossAce: false,
       aiScriptHint:
-        'Samurott-Hisui suele abrir con Ceaseless Edge para poner Púas en Turno 1; Corviknight (Defog) o Iron Treads (Rapid Spin) limpian el terreno.',
+        'Hippowdon abre con Arena + Stealth Rock para activar Sand Rush en Excadrill; quémalo con Rotom-Wash y usa Grass Knot de Raichu-Alola para derribar a Gastrodon/Hippowdon.',
     },
     scriptedEnemyRules,
     traces: [
@@ -1789,26 +1787,26 @@ export function resolveChapter2MonotypeBattle(
         category: 'player-set',
         choiceLabel:
           doctrine === 'bulky_steel'
-            ? 'Doctrina Muralla (Desgaste)'
-            : 'Doctrina Velocidad (Scarf + Band)',
+            ? 'Doctrina Resistencia (Zapdos Defensivo + Sash)'
+            : 'Doctrina Ofensiva (Zapdos Timid + Life Orb)',
         flagKey: 'steel_doctrine',
         flagValue: doctrine,
         effectTitle:
           doctrine === 'bulky_steel'
-            ? 'Heatran Leftovers + Gholdengo Nasty Plot'
-            : 'Heatran Air Balloon + Gholdengo Choice Scarf',
+            ? 'Zapdos Bold + Raichu-Alola Focus Sash'
+            : 'Zapdos Timid + Raichu-Alola Life Orb',
         effectDetail:
           doctrine === 'bulky_steel'
-            ? 'Prioriza recuperación y aguante prolongado frente a Ting-Lu y Mandibuzz.'
-            : 'Outspeedea a Greninja/Meowscarada y absorbe Earthquake con Globo Helio.',
+            ? 'Maximiza aguante ante Excadrill/Landorus-T y asegura un Nasty Plot + Grass Knot.'
+            : 'Presión ofensiva directa con Hurricane/Heat Wave y Grass Knot potenciado.',
       },
       {
         id: 'mono-matchup',
         category: 'rival-team',
-        choiceLabel: 'Decreto Monotype (gen9monotype)',
+        choiceLabel: 'Puzzle Monotype en Desventaja (gen9monotype)',
         flagKey: 'monotype',
-        flagValue: 'steel-vs-dark',
-        effectTitle: 'Acero vs. Siniestro (100% legal en Showdown)',
+        flagValue: 'electric-vs-ground',
+        effectTitle: 'Eléctrico vs. Tierra Meta (100% legal en Showdown)',
         effectDetail:
           'Ambos equipos superan el TeamValidator oficial de gen9monotype.',
       },

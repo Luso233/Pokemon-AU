@@ -17,11 +17,12 @@ export const MAIN_THREE_ROMANCE_IDS = new Set<string>([
 ]);
 
 /**
- * Baby Mode & Dev Mode bypass zero-spoiler visibility locks so players/devs
- * can freely inspect and jump to any chapter or Social Link.
+ * ONLY Dev Mode bypasses zero-spoiler visibility locks so devs can freely inspect
+ * and jump to any chapter or Social Link.
+ * Baby Mode is a difficulty/accessibility mode and follows normal campaign progression!
  */
 export function isSandboxVisibilityBypass(profile: PlayerSaveProfile): boolean {
-  return Boolean(profile.devModeEnabled || profile.defaultDifficulty === 'baby');
+  return Boolean(profile.devModeEnabled);
 }
 
 /**
@@ -211,9 +212,9 @@ export function isChapterVisible(
     return isRomanceChapterPlayable(profile, rom.npcId, rom.rank);
   }
 
-  // 2) Core Campaign / Side / UB / Climax / Postgame Chapters
+  // 2) Core Campaign / Side / UB / Pokétopia / Creator / Climax / Postgame Chapters
   const rule = CHAPTER_UNLOCK_RULES[chapterId];
-  if (!rule) return true;
+  if (!rule) return false;
 
   // Already unlocked by default, unlocked in profile, or completed -> playable & visible!
   if (

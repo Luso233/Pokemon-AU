@@ -1281,7 +1281,7 @@ export default function App() {
           .filter(([, p]) => p?.completed)
           .map(([id]) => id)}
         unlockedPokedexSpecies={profile.unlockedPokedex ?? []}
-        revealAllSpoilers={Boolean(profile.devModeEnabled || profile.defaultDifficulty === 'baby')}
+        revealAllSpoilers={Boolean(profile.devModeEnabled)}
         onClose={() => setImperialPokedexOpen(false)}
       />
       {(screen === 'home' || screen === 'chapters') && (

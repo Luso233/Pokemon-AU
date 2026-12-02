@@ -476,7 +476,7 @@ async function main() {
     `  OK: TeamValidator clean, Team Preview Pick 1 (Metagross vs Iron Crown), winner=${res1v1.winner}, turns=${res1v1.turn}`
   );
 
-  console.log('\n=== 5. CAPÍTULO 02: Choque de Estandartes (gen9monotype · Steel vs Dark) ===');
+  console.log('\n=== 5. PUZZLE MONOTYPE: Choque de Estandartes (gen9monotype · Electric vs Ground) ===');
   const monoInk = readFileSync(resolve('src/stories/chapter2_monotype.ink'), 'utf8');
   const mRunner = new InkVNRunner(monoInk);
   let mFrame = mRunner.step();
@@ -485,21 +485,21 @@ async function main() {
     else if (mFrame.choices.length > 0) mFrame = mRunner.choose(0);
   }
   const monoConfig = resolveChapter2MonotypeBattle(mFrame.flags);
-  assertValidTeam('gen9monotype', 'Monotype Steel', monoConfig.playerShowdownPaste);
-  assertValidTeam('gen9monotype', 'Monotype Dark', monoConfig.rivalShowdownPaste);
+  assertValidTeam('gen9monotype', 'Monotype Electric', monoConfig.playerShowdownPaste);
+  assertValidTeam('gen9monotype', 'Monotype Ground', monoConfig.rivalShowdownPaste);
   const { finalSnap: resMono, previewSnap: pvMono, turn1Snap: t1Mono } =
-    await runFullSimMatch('Monotype Steel vs Dark', monoConfig, {
+    await runFullSimMatch('Monotype Electric vs Ground', monoConfig, {
       maxTurns: 100,
-      teamPreviewPick: [2], // Lead Heatran
+      teamPreviewPick: [2], // Lead Zapdos
     });
   if (pvMono?.teamPreview?.mode !== 'lead-1') {
     throw new Error('Expected gen9monotype interactive teamPreview mode=lead-1!');
   }
-  if (t1Mono?.p1.active[0]?.species !== 'Heatran') {
-    throw new Error(`Expected chosen Monotype lead Heatran, got ${t1Mono?.p1.active[0]?.species}`);
+  if (t1Mono?.p1.active[0]?.species !== 'Zapdos') {
+    throw new Error(`Expected chosen Monotype lead Zapdos, got ${t1Mono?.p1.active[0]?.species}`);
   }
   console.log(
-    `  OK: TeamValidator clean (Steel vs Dark), Lead Heatran verified, turns=${resMono.turn}`
+    `  OK: TeamValidator clean (Electric vs Ground), Lead Zapdos verified, turns=${resMono.turn}`
   );
 
   console.log('\n=== 6. ARCHIVO VGC: Final Mundial 2024 Luca vs Yuta (Both Sides + Double-KO ForceSwitch + Defeat) ===');
@@ -1305,7 +1305,7 @@ async function main() {
   if (
     resetProf.devModeEnabled ||
     resetProf.coins !== 1500 ||
-    resetProf.unlockedChapters.length !== 3 ||
+    resetProf.unlockedChapters.length !== 1 ||
     Object.keys(resetProf.completedChapters).length !== 0 ||
     Object.keys(resetProf.unlockedMoveSlots).length !== 0
   ) {
@@ -1783,18 +1783,19 @@ async function main() {
     throw new Error(`Expected Baby Mode (-8 lvls) to scale Zoroark Lv.130 -> Lv.122!`);
   }
 
-  // 2) Verify ALL 16 chapters have rewardPokemon & teamEditPolicy, and clearing Puzzle 02 unlocks Regigigas (Slow Start)!
+  // 2) Verify ALL base chapters + UBs + Pokétopia/Creators have rewardPokemon & teamEditPolicy!
   const chaptersSource = readFileSync(resolve('src/data/chapters.ts'), 'utf8');
   const editableMatches = chaptersSource.match(/teamEditPolicy:\s*'editable'/g) ?? [];
   const fixedMatches = chaptersSource.match(/teamEditPolicy:\s*'fixed'/g) ?? [];
   const expectedTotalChapters = Object.keys(CHAPTER_UNLOCK_RULES).length;
   if (
-    editableMatches.length + fixedMatches.length !== expectedTotalChapters ||
+    expectedTotalChapters !== 40 ||
+    editableMatches.length + fixedMatches.length !== 24 ||
     editableMatches.length < 4 ||
     fixedMatches.length < 8
   ) {
     throw new Error(
-      `Expected all ${expectedTotalChapters} chapters split between editable & fixed teamEditPolicy, got editable=${editableMatches.length}, fixed=${fixedMatches.length}`
+      `Expected 40 total unlock rules and 24 base chapters split between editable & fixed, got rules=${expectedTotalChapters}, editable=${editableMatches.length}, fixed=${fixedMatches.length}`
     );
   }
   for (const [cid, rule] of Object.entries(CHAPTER_UNLOCK_RULES)) {
@@ -3243,18 +3244,27 @@ IVs: 0 Atk
   if (!isRomanceNpcVisible(afterCh1Attempt, 'assassin') || isRomanceNpcVisible(afterCh1Attempt, 'champion')) {
     throw new Error('Expected assassin SL to become visible after playing ch1-wyndon-chase!');
   }
-  // Dev Mode AND Baby Mode MUST make EVERY hidden chapter, Postgame, and ALL 13 Social Links visible immediately!
+  // ONLY Dev Mode bypasses visibility! Baby Mode MUST follow normal campaign progression (no early spoilers!).
   const devVisProf = { ...campProf, devModeEnabled: true };
   const babyVisProf = { ...campProf, defaultDifficulty: 'baby' as const };
-  for (const bypassProf of [devVisProf, babyVisProf]) {
-    if (
-      !isChapterVisible(bypassProf, 'ch12-bastard-brother-climax') ||
-      !isChapterVisible(bypassProf, 'ch13-postgame-champion') ||
-      !isRomanceNpcVisible(bypassProf, 'e4_veridia') ||
-      !isChapterVisible(bypassProf, 'romance-e4_veridia-r3')
-    ) {
-      throw new Error('Dev Mode / Baby Mode visibility bypass failed!');
-    }
+  if (
+    !isChapterVisible(devVisProf, 'ch12-bastard-brother-climax') ||
+    !isChapterVisible(devVisProf, 'ch13-postgame-champion') ||
+    !isRomanceNpcVisible(devVisProf, 'e4_veridia') ||
+    !isChapterVisible(devVisProf, 'romance-e4_veridia-r3')
+  ) {
+    throw new Error('Dev Mode visibility bypass failed!');
+  }
+  if (
+    isChapterVisible(babyVisProf, 'ch12-bastard-brother-climax') ||
+    isChapterVisible(babyVisProf, 'ub-hunt-01-stakataka') ||
+    isChapterVisible(babyVisProf, 'poketopia-stargazer-cup') ||
+    isChapterVisible(babyVisProf, 'creator-orre-magpie') ||
+    isChapterVisible(babyVisProf, 'puzzle-01-sun-trap') ||
+    isChapterVisible(babyVisProf, 'flashback-lc-champion') ||
+    isRomanceNpcVisible(babyVisProf, 'e4_veridia')
+  ) {
+    throw new Error('Baby Mode MUST NOT unlock/reveal future chapters, UBs, or Social Links early!');
   }
 
   // Step through Acts I -> II -> III -> IV -> Climax -> Postgame verifying Tryhard BST Caps & Regional SL Discovery!
@@ -4172,6 +4182,25 @@ Bold Nature
     !afterCh1Dex.unlockedPokedex.includes('Armarouge')
   ) {
     throw new Error('Expected clearing ch1 to expand Ceruledge full evolutionary line (Charcadet/Ceruledge/Armarouge)!');
+  }
+  // Verify interleaved geographic progression: Turn 0 shows ONLY ch1-wyndon-chase; UBs/Poketopia/Creators hidden until their Act!
+  if (
+    !isChapterVisible(starterDexProf, 'ch1-wyndon-chase') ||
+    isChapterVisible(starterDexProf, 'ub-hunt-01-stakataka') ||
+    isChapterVisible(starterDexProf, 'ub-hunt-09-guzzlord') ||
+    isChapterVisible(starterDexProf, 'poketopia-neon-roulette') ||
+    isChapterVisible(starterDexProf, 'creator-wolfe-vgc') ||
+    isChapterVisible(starterDexProf, 'archive-vgc-2024') ||
+    isChapterVisible(starterDexProf, 'flashback-lc-champion')
+  ) {
+    throw new Error('Turn 0 leaked non-starter chapters (UBs/Poketopia/Creators/Archives/Puzzles)!');
+  }
+  if (!isChapterVisible(afterCh1Dex, 'flashback-lc-champion') || !isChapterVisible(afterCh1Dex, 'ch2-monotype-banners')) {
+    throw new Error('Clearing ch1 should unlock Flashback LC Puzzle and Monotype Puzzle!');
+  }
+  const afterAct1 = applyBattleOutcomeToProfile(afterCh1Dex, 'showcase-triples-phalanx', true, 7).nextProfile;
+  if (!isChapterVisible(afterAct1, 'ub-hunt-01-stakataka') || !isChapterVisible(afterAct1, 'ub-hunt-02-xurkitree')) {
+    throw new Error('Clearing Act I climax (showcase-triples-phalanx) should unlock UB-01 Stakataka & UB-02 Xurkitree!');
   }
   // Every single entry must have valid region, habitat, and BST > 0
   if (fullDex.some((e) => !e.worldBlocId || !e.realWorldHabitat || e.baseStats.bst <= 0)) {

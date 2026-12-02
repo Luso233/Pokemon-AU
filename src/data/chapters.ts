@@ -113,53 +113,53 @@ export const CHAPTERS: ChapterDefinition[] = [
   },
   {
     id: 'ch2-monotype-banners',
-    category: 'story',
-    number: 'CAPÍTULO 02',
+    category: 'puzzles',
+    number: 'PUZZLE MONOTYPE',
     title: 'Choque de Estandartes',
-    subtitle: 'Decreto real en la frontera ocupada de Kalos',
-    tag: 'MONOTYPE · 6V6 SINGLES',
+    subtitle: 'Desventaja Eléctrica contra el Estandarte de Tierra en Kalos',
+    tag: 'PUZZLE · MONOTYPE 6V6',
     format: 'singles',
     formatId: 'gen9monotype',
-    formatLabel: '6v6 Monotype',
-    difficulty: 'Campaña',
+    formatLabel: 'Puzzle Monotype',
+    difficulty: 'Puzzle Táctico',
     description:
-      'Apenas cruzas el canal hacia la frontera ocupada de Kalos, los pendones oscuros de la Casa Rebelde te cierran el paso invocando el decreto antiguo de linaje puro.',
-    accentColor: 'slate',
+      'En la frontera ocupada de Kalos, el Comandante Telúrico te desafía con un Monotype Tierra de élite (Arena + Sand Rush + Storm Drain). Solo cuentas con un escuadrón Eléctrico lleno de sinergias anti-Tierra para remontar la desventaja de tipo.',
+    accentColor: 'amber',
     teamEditPolicy: 'fixed',
     teamMode: 'challenge',
-    showcaseSprite: { species: 'Corviknight', mode: 'player-ace' },
-    featuredPokemon: ['Corviknight', 'Heatran', 'Gholdengo', 'Scizor'],
-    rivalPreview: 'Comandante de la Casa Rebelde',
+    showcaseSprite: { species: 'Zapdos', mode: 'player-ace' },
+    featuredPokemon: ['Rotom-Wash', 'Zapdos', 'Iron Hands', 'Raichu-Alola'],
+    rivalPreview: 'Comandante Telúrico',
     rivalProfile: {
-      name: 'Comandante Siniestro',
-      title: 'Casa Rebelde del Estandarte Oscuro',
-      bio: 'Noble insurrecto que invocó el viejo decreto de estandartes para desafiar a la Corona a campo abierto.',
+      name: 'Comandante Telúrico',
+      title: 'Casa Rebelde · Monotype Tierra Meta',
+      bio: 'Estratega fronterizo que domina el arquetipo Tierra de Arena, absorbe Agua con Gastrodon/Clodsire y barre con Excadrill.',
       tacticalInsight:
-        'Su vanguardia no busca un duelo limpio: prefiere ensuciar el terreno y castigar cada retirada.',
-      archetypeTag: 'Monotype · Estandartes',
+        'Tu tipo Eléctrico está en desventaja directa: explota Levitate, Voladores, Air Balloon, Grass Knot e Ice Punch para quebrar su núcleo.',
+      archetypeTag: 'Puzzle · Eléctrico vs Tierra',
     },
-    monotypeMatchup: { playerType: 'Steel', rivalType: 'Dark' },
+    monotypeMatchup: { playerType: 'Electric', rivalType: 'Ground' },
     inkSource: chapter2MonotypeInk,
     resolveBattleConfig: resolveChapter2MonotypeBattle,
     getEpilogue: (won: boolean) => {
       if (won) {
         return {
-          headline: 'El Estandarte de Acero Permanece en Pie',
+          headline: 'El Relámpago Doblegó a la Arena',
           subheadline:
-            'Los pendones rebeldes se inclinan sobre el campo de ceniza.',
-          badgeText: 'VICTORIA · CAPÍTULO 02',
+            'Pese a la desventaja de tipo, tus sinergias quebraron el estandarte de Tierra.',
+          badgeText: 'PUZZLE MONOTYPE COMPLETADO',
           paragraphs: [
-            'Tu línea de acero resistió el asedio y demostró ante los testigos de la corte que el metal de Galar todavía no se oxida.',
+            'Superaste uno de los enfrentamientos más hostiles del formato Monotype demostrando que la sinergia táctica vence a la ventaja bruta.',
           ],
         };
       }
       return {
-        headline: 'El Estandarte Oscuro Reclama el Campo',
+        headline: 'Sepultado bajo la Tormenta de Arena',
         subheadline:
-          'El desgaste de la batalla abierta terminó quebrando tu formación.',
-        badgeText: 'DERROTA · REAGRUPAR',
+          'El núcleo de Tierra absorbió tus embates y cerró el campo.',
+        badgeText: 'DERROTA · REINTENTAR',
         paragraphs: [
-          'Reconsidera el orden de salida al iniciar el combate o fortalece a tu escuadrón antes de volver a cruzar los estandartes.',
+          'Cuidado con Storm Drain (Gastrodon) y Water Absorb (Clodsire): usa Will-O-Wisp de Rotom-Wash, Grass Knot de Raichu-Alola e Ice Punch de Iron Hands.',
         ],
       };
     },
@@ -835,14 +835,14 @@ export const CHAPTERS: ChapterDefinition[] = [
     },
   },
 
-  /* ===================== FLASHBACKS ===================== */
+  /* ===================== PUZZLE DE MEMORIA (LITTLE CUP) ===================== */
   {
     id: 'flashback-lc-champion',
-    category: 'flashbacks',
-    number: 'FLASHBACK LC',
+    category: 'puzzles',
+    number: 'PUZZLE LC',
     title: 'La Prueba de la Campeona',
-    subtitle: 'Un jardín soleado de hace diez años',
-    tag: 'FLASHBACK · LITTLE CUP',
+    subtitle: 'Recuerdo de infancia en el jardín real con Vespera',
+    tag: 'PUZZLE · LITTLE CUP',
     format: 'singles',
     formatId: CAMPAIGN_SINGLES_FORMAT_ID,
     formatLabel: 'Little Cup',
