@@ -2065,7 +2065,8 @@ async function main() {
       `Dynamic difficulty BST cap mismatch: baby=${act1Baby.maxTeamBst}, normal=${act1Normal.maxTeamBst}, hard=${act1Hard.maxTeamBst}, tryhard=${act1Tryhard.maxTeamBst}`
     );
   }
-  // Buy cheap Cottonee (312 PC, 280 BST) and drop Arcanine + Milotic -> fits cleanly under Tryhard 2,700 BST!
+  // Buy cheap Cottonee (312 PC, 280 BST) once unlocked in Pokédex and drop Arcanine + Milotic -> fits cleanly under Tryhard 2,700 BST!
+  econProf = { ...econProf, unlockedPokedex: [...econProf.unlockedPokedex, 'Cottonee'] };
   const buyCot = purchasePokemon(econProf, 'Cottonee');
   if (!buyCot.ok) throw new Error(`Expected Cottonee purchase (312 PC) to succeed: ${buyCot.error}`);
   econProf = buyCot.nextProfile;
@@ -4079,6 +4080,7 @@ Bold Nature
   const kang = byId.get('kangaskhan');
   const copp = byId.get('copperajah');
   const hawl = byId.get('hawlucha');
+  const swampertEntry = byId.get('swampert');
   const mewEntry = byId.get('mew');
   const zacEntry = byId.get('zacian');
   const urshEntry = byId.get('urshifu');
@@ -4089,11 +4091,51 @@ Bold Nature
     copp?.realWorldHabitat !== 'indian_subcontinent' ||
     hawl?.worldBlocId !== 'aztlan_caribe' ||
     hawl?.realWorldHabitat !== 'mesoamerica_caribbean' ||
+    swampertEntry?.worldBlocId !== 'aztlan_caribe' ||
     mewEntry?.worldBlocId !== 'amazonia_veracruz' ||
     zacEntry?.worldBlocId !== 'galar_empire' ||
     urshEntry?.worldBlocId !== 'poke_china'
   ) {
     throw new Error('Biogeographic animal-habitat & canonical legendary mapping mismatch!');
+  }
+  // Verify #1 is Grookey (no regional forms hijacking top 25!) and Growlithe -> Arcanine -> Growlithe-Hisui -> Arcanine-Hisui order
+  if (fullDex[0]?.species !== 'Grookey') {
+    throw new Error(`Expected Imperial Pokédex #1 to be Grookey, got ${fullDex[0]?.species}`);
+  }
+  const growIdx = fullDex.findIndex((e) => e.species === 'Growlithe');
+  const growSlice = fullDex.slice(growIdx, growIdx + 4).map((e) => e.species);
+  if (
+    growSlice[0] !== 'Growlithe' ||
+    growSlice[1] !== 'Arcanine' ||
+    growSlice[2] !== 'Growlithe-Hisui' ||
+    growSlice[3] !== 'Arcanine-Hisui'
+  ) {
+    throw new Error(`Expected Growlithe regional line grouping, got [${growSlice.join(', ')}]`);
+  }
+  // Verify poke_japan is no longer overcrowded (< 18% of total dex)
+  const japanCount = fullDex.filter((e) => e.worldBlocId === 'poke_japan').length;
+  if (japanCount / fullDex.length > 0.18) {
+    throw new Error(`Confederación Tohjo (poke_japan) is overcrowded: ${japanCount}/${fullDex.length}`);
+  }
+  // Verify fresh profile ONLY unlocks starter party evolutionary lines (no random Cottonee/Pikachu/Shedinja)
+  // AND clearing ch1 expands Ceruledge's FULL evo line (Charcadet + Ceruledge + Armarouge)!
+  const starterDexProf = createDefaultProfile('Escolta', 'escolta@galar.com');
+  if (
+    starterDexProf.unlockedPokedex.includes('Pikachu') ||
+    starterDexProf.unlockedPokedex.includes('Cottonee') ||
+    !starterDexProf.unlockedPokedex.includes('Growlithe') ||
+    !starterDexProf.unlockedPokedex.includes('Ralts') ||
+    !starterDexProf.unlockedPokedex.includes('Rookidee')
+  ) {
+    throw new Error(`Starter unlockedPokedex mismatch: [${starterDexProf.unlockedPokedex.join(', ')}]`);
+  }
+  const afterCh1Dex = applyBattleOutcomeToProfile(starterDexProf, 'ch1-wyndon-chase', true, 6).nextProfile;
+  if (
+    !afterCh1Dex.unlockedPokedex.includes('Charcadet') ||
+    !afterCh1Dex.unlockedPokedex.includes('Ceruledge') ||
+    !afterCh1Dex.unlockedPokedex.includes('Armarouge')
+  ) {
+    throw new Error('Expected clearing ch1 to expand Ceruledge full evolutionary line (Charcadet/Ceruledge/Armarouge)!');
   }
   // Every single entry must have valid region, habitat, and BST > 0
   if (fullDex.some((e) => !e.worldBlocId || !e.realWorldHabitat || e.baseStats.bst <= 0)) {

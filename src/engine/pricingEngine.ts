@@ -656,28 +656,34 @@ export const REGIONAL_FAUNA_POOLS: Record<WorldBlocId, RegionalFaunaEntry[]> = {
 };
 
 /**
- * Starter Black-Market Pokédex available from the beginning of a run so players
- * who lose royal guards early immediately have cheap LC / Cheese / Early-game tools
- * (plus core tactical picks) while regional chapters expand the Pokédex organically!
+ * Starter Pokédex available at the start of a new run:
+ * ONLY the full evolutionary lines of the player's initial 6-Pokémon Royal Escort
+ * (Arcanine, Gardevoir, Corviknight, Milotic, Sylveon, Rotom).
+ * Additional species unlock organically via chapter rewards, snagged Shadows & regional rolls
+ * (always expanding their full evolutionary line!).
  */
 export const STARTER_UNLOCKED_POKEDEX: string[] = [
-  'Cottonee',
-  'Shedinja',
-  'Smeargle',
-  'Ditto',
-  'Ninjask',
-  'Murkrow',
-  'Piloswine',
-  'Dusclops',
-  'Bisharp',
-  'Maushold',
-  'Weavile',
-  'Farigiraf',
-  'Swellow',
-  'Heracross',
-  'Sceptile',
-  'Pikachu',
-  'Dragapult',
+  'Growlithe',
+  'Arcanine',
+  'Ralts',
+  'Kirlia',
+  'Gardevoir',
+  'Gallade',
+  'Rookidee',
+  'Corvisquire',
+  'Corviknight',
+  'Feebas',
+  'Milotic',
+  'Eevee',
+  'Vaporeon',
+  'Jolteon',
+  'Flareon',
+  'Espeon',
+  'Umbreon',
+  'Leafeon',
+  'Glaceon',
+  'Sylveon',
+  'Rotom',
 ];
 
 export function getAllBiomePokedexSpecies(): string[] {

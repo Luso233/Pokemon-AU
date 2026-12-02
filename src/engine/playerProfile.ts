@@ -19,6 +19,7 @@ import {
   BLOC_BY_ID,
   CHAPTER_MAP_LOCATIONS,
 } from '../data/worldGeopolitics';
+import { getFullEvolutionLineSpecies } from '../data/imperialPokedex';
 import type {
   BattleDifficultyMode,
   BattleFatalBlow,
@@ -685,17 +686,19 @@ export function normalizeProfile(
     })(),
     unlockedPokedex: (() => {
       const seen = new Map<string, string>();
-      const add = (sp: string) => {
-        const k = getSpeciesKey(sp);
-        if (k && !seen.has(k)) seen.set(k, sp);
+      const addWithEvoLine = (sp: string) => {
+        for (const member of getFullEvolutionLineSpecies(sp)) {
+          const k = getSpeciesKey(member);
+          if (k && !seen.has(k)) seen.set(k, member);
+        }
       };
-      for (const sp of STARTER_UNLOCKED_POKEDEX) add(sp);
+      for (const sp of STARTER_INVENTORY.pokemon) addWithEvoLine(sp);
       if (Array.isArray(raw.unlockedPokedex)) {
         for (const sp of raw.unlockedPokedex) {
-          if (typeof sp === 'string' && sp.trim()) add(sp.trim());
+          if (typeof sp === 'string' && sp.trim()) addWithEvoLine(sp.trim());
         }
       }
-      for (const sp of inv?.pokemon ?? []) add(sp);
+      for (const sp of inv?.pokemon ?? []) addWithEvoLine(sp);
       return Array.from(seen.values());
     })(),
     savedTeams: Array.isArray(raw.savedTeams)
@@ -1032,8 +1035,11 @@ export function applyBattleOutcomeToProfile(
     if (!nextOwnedPokemon.some((s) => getSpeciesKey(s) === spKey)) {
       nextOwnedPokemon = [...nextOwnedPokemon, rp.species];
     }
-    if (!nextUnlockedPokedex.some((s) => getSpeciesKey(s) === spKey)) {
-      nextUnlockedPokedex = [...nextUnlockedPokedex, rp.species];
+    for (const evoSp of getFullEvolutionLineSpecies(rp.species)) {
+      const evoKey = getSpeciesKey(evoSp);
+      if (!nextUnlockedPokedex.some((s) => getSpeciesKey(s) === evoKey)) {
+        nextUnlockedPokedex = [...nextUnlockedPokedex, evoSp];
+      }
     }
     const alreadyInBox = nextBox.some(
       (inst) =>
@@ -1069,8 +1075,11 @@ export function applyBattleOutcomeToProfile(
       if (!nextOwnedPokemon.some((s) => getSpeciesKey(s) === spKey)) {
         nextOwnedPokemon = [...nextOwnedPokemon, sh.species];
       }
-      if (!nextUnlockedPokedex.some((s) => getSpeciesKey(s) === spKey)) {
-        nextUnlockedPokedex = [...nextUnlockedPokedex, sh.species];
+      for (const evoSp of getFullEvolutionLineSpecies(sh.species)) {
+        const evoKey = getSpeciesKey(evoSp);
+        if (!nextUnlockedPokedex.some((s) => getSpeciesKey(s) === evoKey)) {
+          nextUnlockedPokedex = [...nextUnlockedPokedex, evoSp];
+        }
       }
       const alreadyHasShadowCopy = nextBox.some(
         (inst) =>
@@ -1123,7 +1132,12 @@ export function applyBattleOutcomeToProfile(
       rollCount
     );
     for (const sp of rolled) {
-      nextUnlockedPokedex.push(sp);
+      for (const evoSp of getFullEvolutionLineSpecies(sp)) {
+        const evoKey = getSpeciesKey(evoSp);
+        if (!nextUnlockedPokedex.some((s) => getSpeciesKey(s) === evoKey)) {
+          nextUnlockedPokedex.push(evoSp);
+        }
+      }
       const pricing = computePokemonShopPricing(sp);
       unlockedPokedexSpecies.push({
         species: pricing.species,
