@@ -1280,6 +1280,7 @@ export default function App() {
         completedChapterIds={Object.entries(profile.completedChapters)
           .filter(([, p]) => p?.completed)
           .map(([id]) => id)}
+        unlockedPokedexSpecies={profile.unlockedPokedex ?? []}
         onClose={() => setImperialPokedexOpen(false)}
       />
       {(screen === 'home' || screen === 'chapters') && (

@@ -9,12 +9,52 @@ import { BLOC_BY_ID, type WorldBlocId } from '../data/worldGeopolitics';
 import type { PlayerSaveProfile, ResolvedEndingType } from '../types/game';
 import { applyRivalNameToText, getRivalName } from './rivalName';
 
-/** Main 3 Social Links are ALWAYS accessible from Act I without waiting for regional unlocks. */
+/** Main 3 Social Links (introduced in Act I chapters). */
 export const MAIN_THREE_ROMANCE_IDS = new Set<string>([
   'assassin',
   'court_duelist',
   'champion',
 ]);
+
+/**
+ * Baby Mode & Dev Mode bypass zero-spoiler visibility locks so players/devs
+ * can freely inspect and jump to any chapter or Social Link.
+ */
+export function isSandboxVisibilityBypass(profile: PlayerSaveProfile): boolean {
+  return Boolean(profile.devModeEnabled || profile.defaultDifficulty === 'baby');
+}
+
+/**
+ * True once the player has actually played (attempted or completed) the chapter.
+ */
+export function hasPlayedChapter(
+  profile: PlayerSaveProfile,
+  chapterId: string
+): boolean {
+  const prog = profile.completedChapters?.[chapterId];
+  return Boolean(prog && ((prog.attempts ?? 0) > 0 || prog.completed));
+}
+
+/**
+ * Exact introducing chapter(s) for EVERY romanceable NPC (including the Main 3).
+ * On normal runs (without Baby Mode or Dev Mode), an NPC's Social Link stays
+ * completely hidden until the player has actually played their introducing chapter.
+ */
+export const INTRODUCING_CHAPTER_BY_NPC: Record<string, string[]> = {
+  assassin: ['ch1-wyndon-chase'],
+  champion: ['flashback-lc-champion'],
+  court_duelist: ['duel-01-honor-1v1'],
+  mesoa_boss: ['ch3-clandestine-tamer'],
+  cordelia_astronomer: ['ch4-orre-shadow-ambush', 'challenge-three-knights'],
+  kemetia_keeper: ['challenge-three-knights', 'puzzle-02-regigigas'],
+  ranger_commander: ['ch8-tamra-cru-viceroy'],
+  aeos_geneticist: ['ch9-aeos-ditto-blacksite'],
+  poketopia_croupier: ['ch9-aeos-ditto-blacksite'],
+  e4_ransei: ['ch10-tohjo-shentai-trial'],
+  e4_ferrum: ['ch10-tohjo-shentai-trial'],
+  e4_veridia: ['ch10-tohjo-shentai-trial'],
+  e4_kalos: ['ch10-tohjo-shentai-trial'],
+};
 
 export interface RomanceRegionGate {
   npcId: string;
@@ -112,43 +152,41 @@ export function parseRomanceChapterId(
 
 /**
  * Checks whether a romanceable NPC's Social Link track is VISIBLE & DISCOVERED for this player.
- * - Dev Mode (`devModeEnabled === true`): ALWAYS visible!
- * - Main 3 (`assassin`, `court_duelist`, `champion`): ALWAYS visible from Act I!
- * - All other 10 Regional / Alto Mando NPCs: hidden until main story visits their region or clears their gating mission.
+ * - Baby Mode or Dev Mode: ALWAYS visible!
+ * - Normal runs (Standard / Difícil / Tryhard): STRICTLY hidden until the player has actually
+ *   played (attempted or completed) the chapter that introduces that character (or already reached Rank ≥ 1).
  */
 export function isRomanceNpcVisible(
   profile: PlayerSaveProfile,
   npcId: string
 ): boolean {
-  if (profile.devModeEnabled) return true;
-  if (MAIN_THREE_ROMANCE_IDS.has(npcId)) return true;
+  if (isSandboxVisibilityBypass(profile)) return true;
   if ((profile.socialLinks?.[npcId]?.rank ?? 0) >= 1) return true;
+
+  const introChapters = INTRODUCING_CHAPTER_BY_NPC[npcId];
+  if (introChapters && introChapters.length > 0) {
+    return introChapters.some((chId) => hasPlayedChapter(profile, chId));
+  }
 
   const gate = ROMANCE_REGION_GATES[npcId];
   if (!gate) return true;
 
-  const visited = profile.visitedRegions ?? ['galar_empire'];
-  const clearedByChapter = Boolean(
-    gate.requiredChapters?.some((chId) => profile.completedChapters?.[chId]?.completed)
+  return Boolean(
+    gate.requiredChapters?.some((chId) => hasPlayedChapter(profile, chId))
   );
-  // Late-Game Alto Mando Kalos requires Act IV mission specifically (even though Kalos is visited in Act I!)
-  if (npcId === 'e4_kalos') {
-    return clearedByChapter;
-  }
-  return clearedByChapter || visited.includes(gate.requiredRegion);
 }
 
 /**
  * Checks whether a specific Romance Chapter (`romance-<npcId>-r<1|2|3>`) is playable right now.
  * - Requires the NPC to be discovered/visible (`isRomanceNpcVisible`)
- * - R2 requires R1 completed; R3 requires R2 completed (except in Dev Mode).
+ * - R2 requires R1 completed; R3 requires R2 completed (except in Baby Mode / Dev Mode).
  */
 export function isRomanceChapterPlayable(
   profile: PlayerSaveProfile,
   npcId: string,
   targetRank: 1 | 2 | 3
 ): boolean {
-  if (profile.devModeEnabled) return true;
+  if (isSandboxVisibilityBypass(profile)) return true;
   if (!isRomanceNpcVisible(profile, npcId)) return false;
   if (targetRank === 1) return true;
   const curRank = profile.socialLinks?.[npcId]?.rank ?? 0;
@@ -156,31 +194,28 @@ export function isRomanceChapterPlayable(
 }
 
 /**
- * Core visibility gate (`hideWhenLocked` + `isPostgame` + `visitedRegions` + Dev Mode bypass).
- * Controls whether a chapter appears on the World Map AND in ChapterSelect!
+ * Strict Zero-Spoiler visibility gate (with Baby Mode & Dev Mode bypass):
+ * On normal runs, ONLY chapters that are actually PLAYABLE right now are visible
+ * in the selector and on the World Map — zero locked padlocks or spoilers!
  */
 export function isChapterVisible(
   profile: PlayerSaveProfile,
   chapterId: string
 ): boolean {
-  // Dev Mode ALWAYS exposes every single chapter, Act, Social Link, Climax & Postgame!
-  if (profile.devModeEnabled) return true;
+  // Baby Mode & Dev Mode ALWAYS expose every single chapter, Act, Social Link, Climax & Postgame!
+  if (isSandboxVisibilityBypass(profile)) return true;
 
-  // 1) Romance Social Link Chapters (R1/R2/R3)
+  // 1) Romance Social Link Chapters (R1/R2/R3): only visible when playable!
   const rom = parseRomanceChapterId(chapterId);
   if (rom) {
-    if (!isRomanceNpcVisible(profile, rom.npcId)) return false;
-    if (rom.rank === 1) return true;
-    const curRank = profile.socialLinks?.[rom.npcId]?.rank ?? 0;
-    // Show R2 once R1 is done; show R3 once R2 is done (avoids spoiling R2/R3 pins before R1!)
-    return curRank >= rom.rank - 1;
+    return isRomanceChapterPlayable(profile, rom.npcId, rom.rank);
   }
 
-  // 2) Core Campaign / Side / Climax / Postgame Chapters
+  // 2) Core Campaign / Side / UB / Climax / Postgame Chapters
   const rule = CHAPTER_UNLOCK_RULES[chapterId];
   if (!rule) return true;
 
-  // Already unlocked or completed -> always visible!
+  // Already unlocked by default, unlocked in profile, or completed -> playable & visible!
   if (
     rule.unlockedByDefault ||
     profile.unlockedChapters.includes(chapterId) ||
@@ -189,7 +224,7 @@ export function isChapterVisible(
     return true;
   }
 
-  // Postgame is STRICTLY hidden until defeating the Bastard Brother Climax!
+  // Postgame requires Bastard Brother Climax cleared
   if (rule.isPostgame) {
     return Boolean(
       profile.mainStoryCleared ||
@@ -197,44 +232,44 @@ export function isChapterVisible(
     );
   }
 
-  // Explicitly visible with padlock (gives next-objective guidance!)
-  if (!rule.hideWhenLocked) return true;
+  // Only reveal once ALL prerequisites are actually satisfied (playable right now!)
+  const hasPrereqRule =
+    (rule.prerequisiteChapterIds?.length ?? 0) > 0 ||
+    Boolean(rule.minCompletedCount);
+  if (!hasPrereqRule) return false;
 
-  // Check reveal triggers: if any `revealAfterChapterIds` is completed, show with padlock as next objective!
-  if (
-    rule.revealAfterChapterIds &&
-    rule.revealAfterChapterIds.some((id) => profile.completedChapters[id]?.completed)
-  ) {
-    return true;
+  const prereqsMet = (rule.prerequisiteChapterIds ?? []).every(
+    (id) => profile.completedChapters[id]?.completed
+  );
+  if (!prereqsMet) return false;
+
+  if (rule.minCompletedCount) {
+    const completedCount = Object.values(profile.completedChapters ?? {}).filter(
+      (p) => p?.completed
+    ).length;
+    if (completedCount < rule.minCompletedCount) return false;
   }
 
-  // Check region trigger if explicitly configured
-  if (
-    rule.requiredRegion &&
-    (profile.visitedRegions ?? ['galar_empire']).includes(rule.requiredRegion)
-  ) {
-    return true;
-  }
-
-  return false;
+  return true;
 }
 
-/** Computes which Regional Social Links just became visible after updating a profile! */
+/** Computes which Social Links just became visible after updating a profile! */
 export function diffNewlyRevealedSocialLinks(
   beforeProfile: PlayerSaveProfile,
   afterProfile: PlayerSaveProfile
 ): Array<{ npcId: string; npcName: string; regionName: string }> {
-  if (beforeProfile.devModeEnabled || afterProfile.devModeEnabled) return [];
+  if (isSandboxVisibilityBypass(beforeProfile) || isSandboxVisibilityBypass(afterProfile)) {
+    return [];
+  }
   const rivalName = getRivalName(afterProfile);
   const revealed: Array<{ npcId: string; npcName: string; regionName: string }> = [];
   for (const npc of ROMANCE_ROSTER) {
-    if (MAIN_THREE_ROMANCE_IDS.has(npc.id)) continue;
     if (!isRomanceNpcVisible(beforeProfile, npc.id) && isRomanceNpcVisible(afterProfile, npc.id)) {
       const gate = ROMANCE_REGION_GATES[npc.id];
       const regionName =
         gate?.regionDisplayName ??
-        (npc.homeBlocId ? BLOC_BY_ID[npc.homeBlocId]?.shortName : 'Región') ??
-        'Región';
+        (npc.homeBlocId ? BLOC_BY_ID[npc.homeBlocId]?.shortName : 'Galar') ??
+        'Galar';
       revealed.push({
         npcId: npc.id,
         npcName: applyRivalNameToText(npc.name, rivalName),

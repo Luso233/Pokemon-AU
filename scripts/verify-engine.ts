@@ -6,9 +6,14 @@ import { InkVNRunner } from '../src/engine/inkRunner';
 import {
   BLACK_APPENDIX_UB_DOSSIERS,
   getFullEvolutionLineSpecies,
+  getFullImperialPokedexEntries,
   IMPERIAL_REGION_ORDER,
   MYTHIC_CODEX_ENTRIES,
 } from '../src/data/imperialPokedex';
+import {
+  isShopItemUnlockedForProfile,
+  SHOP_ITEMS,
+} from '../src/data/economyCatalog';
 import { buildOfflineGaryCounterTeam } from '../src/engine/garyCounterTeambuilder';
 import {
   buildPoketopiaAndCreatorChapters,
@@ -3197,40 +3202,55 @@ IVs: 0 Atk
     throw new Error(`Postgame Champion AG failed: wx=${pgT1?.weather}, p2Conds=[${pgT1?.p2.sideConditions.join(', ')}]`);
   }
 
-  // 2) Hidden Visibility (`hideWhenLocked`, Regional Social Link gating, Postgame lock, & Dev Mode override) + 4-Act BST Ladder!
+  // 2) Strict Zero-Spoiler Visibility (only playable chapters & introduced NPCs visible; Baby Mode & Dev Mode bypass) + 4-Act BST Ladder!
   let campProf = createDefaultProfile('Exiliado', 'exile@galar.com');
   if (
     !isChapterVisible(campProf, 'ch1-wyndon-chase') ||
-    !isChapterVisible(campProf, 'ch2-monotype-banners') ||
+    isChapterVisible(campProf, 'ch2-monotype-banners') ||
     isChapterVisible(campProf, 'ch4-orre-shadow-ambush') ||
     isChapterVisible(campProf, 'ch12-bastard-brother-climax') ||
     isChapterVisible(campProf, 'ch13-postgame-champion')
   ) {
-    throw new Error('Initial Act I hideWhenLocked visibility rules mismatch!');
+    throw new Error('Initial Act I strict zero-spoiler visibility rules mismatch!');
   }
-  // Main 3 SLs visible at R1; ALL 10 regional SLs HIDDEN initially!
+  // Even Main 3 SLs stay HIDDEN until the player plays their introducing chapter!
   if (
-    !isRomanceNpcVisible(campProf, 'assassin') ||
-    !isRomanceNpcVisible(campProf, 'court_duelist') ||
-    !isRomanceNpcVisible(campProf, 'champion') ||
+    isRomanceNpcVisible(campProf, 'assassin') ||
+    isRomanceNpcVisible(campProf, 'court_duelist') ||
+    isRomanceNpcVisible(campProf, 'champion') ||
     isRomanceNpcVisible(campProf, 'mesoa_boss') ||
     isRomanceNpcVisible(campProf, 'cordelia_astronomer') ||
     isRomanceNpcVisible(campProf, 'kemetia_keeper') ||
     isRomanceNpcVisible(campProf, 'aeos_geneticist') ||
     isRomanceNpcVisible(campProf, 'e4_kalos') ||
+    isChapterVisible(campProf, 'romance-assassin-r1') ||
     isChapterVisible(campProf, 'romance-assassin-r2')
   ) {
-    throw new Error('Initial Regional Social Link visibility gating mismatch!');
+    throw new Error('Initial strict Social Link visibility gating mismatch!');
   }
-  // Dev Mode MUST make EVERY hidden chapter, Postgame, and ALL 13 Social Links visible immediately!
+  // Playing ch1-wyndon-chase reveals assassin SL and clearing it unlocks ch2-monotype-banners!
+  const afterCh1Attempt = {
+    ...campProf,
+    completedChapters: {
+      ...campProf.completedChapters,
+      'ch1-wyndon-chase': { completed: false, victories: 0, attempts: 1, bestTurns: null },
+    },
+  };
+  if (!isRomanceNpcVisible(afterCh1Attempt, 'assassin') || isRomanceNpcVisible(afterCh1Attempt, 'champion')) {
+    throw new Error('Expected assassin SL to become visible after playing ch1-wyndon-chase!');
+  }
+  // Dev Mode AND Baby Mode MUST make EVERY hidden chapter, Postgame, and ALL 13 Social Links visible immediately!
   const devVisProf = { ...campProf, devModeEnabled: true };
-  if (
-    !isChapterVisible(devVisProf, 'ch12-bastard-brother-climax') ||
-    !isChapterVisible(devVisProf, 'ch13-postgame-champion') ||
-    !isRomanceNpcVisible(devVisProf, 'e4_veridia') ||
-    !isChapterVisible(devVisProf, 'romance-e4_veridia-r3')
-  ) {
-    throw new Error('Dev Mode visibility bypass failed!');
+  const babyVisProf = { ...campProf, defaultDifficulty: 'baby' as const };
+  for (const bypassProf of [devVisProf, babyVisProf]) {
+    if (
+      !isChapterVisible(bypassProf, 'ch12-bastard-brother-climax') ||
+      !isChapterVisible(bypassProf, 'ch13-postgame-champion') ||
+      !isRomanceNpcVisible(bypassProf, 'e4_veridia') ||
+      !isChapterVisible(bypassProf, 'romance-e4_veridia-r3')
+    ) {
+      throw new Error('Dev Mode / Baby Mode visibility bypass failed!');
+    }
   }
 
   // Step through Acts I -> II -> III -> IV -> Climax -> Postgame verifying Tryhard BST Caps & Regional SL Discovery!
@@ -4045,7 +4065,106 @@ Bold Nature
     `  OK: Bloque 1 (4 Sprites + Archivist Twitter Rant + Vespera LC), Bloque 2 (4-Layer AI + Gary BST Counter), Bloque 3 (3-Tome Imperial Pokédex + 10 UB Hunts + Evo Scanner), Bloque 4 (Shadow Aegis +6/-6 + Aura Pulse 1× + Rat-Man 5t Extraction), & Bloque 5 (Pokétopia Stargazer/Neon/Inverse + Magpie/May/Wolfe + AudioManager) ALL VERIFIED!`
   );
 
-  console.log('\nALL 31 ENGINE, SHADOW POKÉMON, 4-LAYER AI, ULTRA BEASTS, POKÉTOPIA & CREATOR CHALLENGE SUITES PASSED!');
+  /* ========================================================================
+   * SUITE 32: BIOGEOGRAPHIC FULL IMPERIAL POKÉDEX + PROGRESSIVE SHOP + ZERO-SPOILER
+   * ======================================================================== */
+  console.log(
+    '[32/32] Testing Biogeographic Imperial Pokédex, Progressive Early/Mid/Late Shop & Zero-Spoiler Visibility...'
+  );
+  const fullDex = getFullImperialPokedexEntries();
+  if (fullDex.length < 1000) {
+    throw new Error(`Expected >= 1000 entries in Full Imperial Pokédex, got ${fullDex.length}`);
+  }
+  const byId = new Map(fullDex.map((e) => [e.id, e]));
+  const kang = byId.get('kangaskhan');
+  const copp = byId.get('copperajah');
+  const hawl = byId.get('hawlucha');
+  const mewEntry = byId.get('mew');
+  const zacEntry = byId.get('zacian');
+  const urshEntry = byId.get('urshifu');
+  if (
+    kang?.worldBlocId !== 'poke_australia' ||
+    kang?.realWorldHabitat !== 'oceania_outback' ||
+    copp?.worldBlocId !== 'poke_india' ||
+    copp?.realWorldHabitat !== 'indian_subcontinent' ||
+    hawl?.worldBlocId !== 'aztlan_caribe' ||
+    hawl?.realWorldHabitat !== 'mesoamerica_caribbean' ||
+    mewEntry?.worldBlocId !== 'amazonia_veracruz' ||
+    zacEntry?.worldBlocId !== 'galar_empire' ||
+    urshEntry?.worldBlocId !== 'poke_china'
+  ) {
+    throw new Error('Biogeographic animal-habitat & canonical legendary mapping mismatch!');
+  }
+  // Every single entry must have valid region, habitat, and BST > 0
+  if (fullDex.some((e) => !e.worldBlocId || !e.realWorldHabitat || e.baseStats.bst <= 0)) {
+    throw new Error('Found Pokédex entry missing biogeography or base stats!');
+  }
+
+  // Progressive Early -> Mid -> Late Item Shop
+  const zCrystals = SHOP_ITEMS.filter((i) => i.category === 'Cristal Z');
+  const megaStones = SHOP_ITEMS.filter((i) => i.category === 'Megapiedra');
+  const vgcBerries = SHOP_ITEMS.filter((i) => i.category === 'Baya VGC');
+  if (zCrystals.length !== 18 || megaStones.length < 30 || vgcBerries.length < 25) {
+    throw new Error(
+      `Expected 18 Z-Crystals, >=30 Mega Stones, >=25 VGC Berries; got Z=${zCrystals.length}, Mega=${megaStones.length}, Berries=${vgcBerries.length}`
+    );
+  }
+  const freshShopProf = createDefaultProfile('Novato', 'novato@galar.com');
+  const brightPowder = SHOP_ITEMS.find((i) => i.name === 'Bright Powder')!;
+  const choiceSpecs = SHOP_ITEMS.find((i) => i.name === 'Choice Specs')!;
+  const soulDew = SHOP_ITEMS.find((i) => i.name === 'Soul Dew')!;
+  const charY = SHOP_ITEMS.find((i) => i.name === 'Charizardite Y')!;
+  const firiumZ = SHOP_ITEMS.find((i) => i.name === 'Firium Z')!;
+  if (
+    !isShopItemUnlockedForProfile(brightPowder, freshShopProf) ||
+    isShopItemUnlockedForProfile(choiceSpecs, freshShopProf) ||
+    isShopItemUnlockedForProfile(soulDew, freshShopProf) ||
+    isShopItemUnlockedForProfile(charY, freshShopProf) ||
+    isShopItemUnlockedForProfile(firiumZ, freshShopProf)
+  ) {
+    throw new Error('Early-game progressive shop gating mismatch at 0 cleared chapters!');
+  }
+  const midShopProf = {
+    ...freshShopProf,
+    completedChapters: {
+      c1: { completed: true, victories: 1, attempts: 1, bestTurns: 5 },
+      c2: { completed: true, victories: 1, attempts: 1, bestTurns: 5 },
+      c3: { completed: true, victories: 1, attempts: 1, bestTurns: 5 },
+    },
+  };
+  if (
+    !isShopItemUnlockedForProfile(choiceSpecs, midShopProf) ||
+    isShopItemUnlockedForProfile(soulDew, midShopProf) ||
+    isShopItemUnlockedForProfile(charY, midShopProf)
+  ) {
+    throw new Error('Mid-game progressive shop gating mismatch at 3 cleared chapters!');
+  }
+  const lateShopProf = {
+    ...midShopProf,
+    completedChapters: {
+      ...midShopProf.completedChapters,
+      c4: { completed: true, victories: 1, attempts: 1, bestTurns: 5 },
+      c5: { completed: true, victories: 1, attempts: 1, bestTurns: 5 },
+      c6: { completed: true, victories: 1, attempts: 1, bestTurns: 5 },
+      c7: { completed: true, victories: 1, attempts: 1, bestTurns: 5 },
+    },
+  };
+  if (
+    !isShopItemUnlockedForProfile(soulDew, lateShopProf) ||
+    !isShopItemUnlockedForProfile(charY, lateShopProf) ||
+    !isShopItemUnlockedForProfile(firiumZ, lateShopProf)
+  ) {
+    throw new Error('Late-game progressive shop gating mismatch at 7 cleared chapters!');
+  }
+  const babyShopProf = { ...freshShopProf, defaultDifficulty: 'baby' as const };
+  if (!isShopItemUnlockedForProfile(soulDew, babyShopProf) || !isShopItemUnlockedForProfile(firiumZ, babyShopProf)) {
+    throw new Error('Baby Mode shop unlock bypass failed!');
+  }
+  console.log(
+    `  OK: Full Imperial Pokédex (${fullDex.length} species w/ biogeography + Earth habitats), Progressive Shop (${SHOP_ITEMS.length} items: Early/Mid/Late + 18 Z-Crystals + ${megaStones.length} Megas + ${vgcBerries.length} Berries) & Zero-Spoiler Visibility VERIFIED!`
+  );
+
+  console.log('\nALL 32 ENGINE, BIOGEOGRAPHIC POKÉDEX, PROGRESSIVE SHOP & ZERO-SPOILER SUITES PASSED!');
 }
 
 let allSuitesCompleted = false;

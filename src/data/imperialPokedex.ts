@@ -1,4 +1,7 @@
 import { Dex, toID } from '@pkmn/sim';
+import type { WorldBlocId } from './worldGeopolitics';
+import { WORLD_BLOCS } from './worldGeopolitics';
+import { REGIONAL_FAUNA_POOLS } from '../engine/pricingEngine';
 
 /* ============================================================================
  * ÍNDICE REAL DE WYNDON — POKÉDEX IMPERIAL EN 3 TOMOS (Bloque 3)
@@ -437,4 +440,697 @@ export function computeRegionalCompletionDiscount(completedRegionalCount: number
   if (completedRegionalCount >= 4) return 0.10;
   if (completedRegionalCount >= 2) return 0.05;
   return 0;
+}
+
+/* ============================================================================
+ * POKÉDEX BIOGEOGRÁFICA COMPLETA (GEN 1–9 · 1,025+ ESPECIES)
+ *   Combina datos completos de @pkmn/sim (Dex Nacional, Tipos, Base Stats, BST,
+ *   Habilidades, Altura/Peso, Grupos Huevo, Color, Categoría) con:
+ *     1) Región de desbloqueo in-game (WorldBlocId de los 18 bloques)
+ *     2) Hábitat real en la Tierra del animal/criatura/objeto en que se basa
+ *     3) Índice Imperial Eurocéntrico (Galar → Hoenn)
+ * ============================================================================ */
+
+export type RealWorldHabitatId =
+  | 'british_isles'
+  | 'western_europe'
+  | 'iberia_mediterranean'
+  | 'mesoamerica_caribbean'
+  | 'amazon_neotropics'
+  | 'andes_patagonia'
+  | 'african_savanna_nile'
+  | 'middle_east_desert'
+  | 'indian_subcontinent'
+  | 'southeast_asia_monsoon'
+  | 'oceania_outback'
+  | 'japanese_archipelago'
+  | 'pacific_islands'
+  | 'north_america'
+  | 'arctic_boreal'
+  | 'east_asia'
+  | 'artificial_urban';
+
+export const REAL_WORLD_HABITAT_META: Record<
+  RealWorldHabitatId,
+  { label: string; shortLabel: string; defaultBloc: WorldBlocId; emoji: string }
+> = {
+  british_isles: { label: 'Islas Británicas y Mar del Norte', shortLabel: 'Islas Británicas', defaultBloc: 'galar_empire', emoji: '🇬🇧' },
+  western_europe: { label: 'Europa Occidental (Francia / Alpes)', shortLabel: 'Europa Occidental', defaultBloc: 'kalos', emoji: '🇫🇷' },
+  iberia_mediterranean: { label: 'Península Ibérica y Mediterráneo', shortLabel: 'Iberia / Med.', defaultBloc: 'paldea', emoji: '🇪🇸' },
+  mesoamerica_caribbean: { label: 'Mesoamérica y Caribe', shortLabel: 'Mesoamérica', defaultBloc: 'aztlan_caribe', emoji: '🇲🇽' },
+  amazon_neotropics: { label: 'Selva Amazónica y Neotrópico', shortLabel: 'Amazonas', defaultBloc: 'amazonia_veracruz', emoji: '🌿' },
+  andes_patagonia: { label: 'Cordillera de los Andes y Patagonia', shortLabel: 'Andes / Cono Sur', defaultBloc: 'andes_plata', emoji: '🏔️' },
+  african_savanna_nile: { label: 'Sabana Africana, Sahel y Nilo', shortLabel: 'África / Sabana', defaultBloc: 'free_savanna', emoji: '🦁' },
+  middle_east_desert: { label: 'Medio Oriente y Desiertos Áridos', shortLabel: 'Medio Oriente', defaultBloc: 'sand_crescent', emoji: '🏜️' },
+  indian_subcontinent: { label: 'Subcontinente Indio y Bengala', shortLabel: 'India / Bengala', defaultBloc: 'poke_india', emoji: '🐘' },
+  southeast_asia_monsoon: { label: 'Sudeste Asiático y Selvas del Monzón', shortLabel: 'Sudeste Asiático', defaultBloc: 'monsoon_archipelago', emoji: '🌧️' },
+  oceania_outback: { label: 'Oceanía, Outback y Gran Barrera', shortLabel: 'Oceanía / Outback', defaultBloc: 'poke_australia', emoji: '🦘' },
+  japanese_archipelago: { label: 'Archipiélago Japonés y Mares de Oriente', shortLabel: 'Japón / Oriente', defaultBloc: 'poke_japan', emoji: '⛩️' },
+  pacific_islands: { label: 'Islas del Pacífico y Arrecifes Tropicales', shortLabel: 'Pacífico / Hawái', defaultBloc: 'alola', emoji: '🌺' },
+  north_america: { label: 'Norteamérica (Praderas y Bosques)', shortLabel: 'Norteamérica', defaultBloc: 'unova', emoji: '🦅' },
+  arctic_boreal: { label: 'Ártico, Tundra y Taiga Boreal', shortLabel: 'Ártico / Taiga', defaultBloc: 'poke_canada', emoji: '❄️' },
+  east_asia: { label: 'Asia Oriental (China y Himalayas)', shortLabel: 'Asia Oriental', defaultBloc: 'poke_china', emoji: '🐉' },
+  artificial_urban: { label: 'Entorno Artificial / Laboratorio / Urbano', shortLabel: 'Artificial / Urbano', defaultBloc: 'galar_empire', emoji: '⚙️' },
+};
+
+export const WORLD_BLOC_TO_HABITAT: Record<WorldBlocId, RealWorldHabitatId> = {
+  galar_empire: 'british_isles',
+  kalos: 'western_europe',
+  paldea: 'iberia_mediterranean',
+  aztlan_caribe: 'mesoamerica_caribbean',
+  amazonia_veracruz: 'amazon_neotropics',
+  andes_plata: 'andes_patagonia',
+  poke_africa: 'african_savanna_nile',
+  free_savanna: 'african_savanna_nile',
+  sand_crescent: 'middle_east_desert',
+  poke_india: 'indian_subcontinent',
+  monsoon_archipelago: 'southeast_asia_monsoon',
+  poke_australia: 'oceania_outback',
+  poke_japan: 'japanese_archipelago',
+  alola: 'pacific_islands',
+  unova: 'north_america',
+  poke_canada: 'arctic_boreal',
+  northern_steppe: 'arctic_boreal',
+  poke_china: 'east_asia',
+};
+
+export type PokedexSpeciesCategory =
+  | 'Starter'
+  | 'Baby'
+  | 'Fossil'
+  | 'Pseudo-Legendary'
+  | 'Sub-Legendary'
+  | 'Legendary'
+  | 'Mythical'
+  | 'Ultra Beast'
+  | 'Paradox'
+  | 'Estándar';
+
+export interface FullImperialPokedexEntry {
+  id: string;
+  imperialNum: number;
+  nationalNum: number;
+  species: string;
+  imperialRegion: ImperialRegionOrderId;
+  gen: number;
+  types: string[];
+  baseStats: {
+    hp: number;
+    atk: number;
+    def: number;
+    spa: number;
+    spd: number;
+    spe: number;
+    bst: number;
+  };
+  abilities: string[];
+  hiddenAbility?: string;
+  heightm: number;
+  weightkg: number;
+  eggGroups: string[];
+  color: string;
+  category: PokedexSpeciesCategory;
+  worldBlocId: WorldBlocId;
+  unlockRegionName: string;
+  unlockRegionShort: string;
+  realWorldHabitat: RealWorldHabitatId;
+  realWorldHabitatLabel: string;
+  animalBasis: string;
+  isArtificial: boolean;
+  crownPropaganda?: string;
+  marginAuthor?: 'AZ' | 'Príncipe';
+  marginNote?: string;
+}
+
+const STARTER_ROOT_IDS = new Set([
+  'bulbasaur', 'charmander', 'squirtle',
+  'chikorita', 'cyndaquil', 'totodile',
+  'treecko', 'torchic', 'mudkip',
+  'turtwig', 'chimchar', 'piplup',
+  'snivy', 'tepig', 'oshawott',
+  'chespin', 'fennekin', 'froakie',
+  'rowlet', 'litten', 'popplio',
+  'grookey', 'scorbunny', 'sobble',
+  'sprigatito', 'fuecoco', 'quaxly',
+  'pikachu', 'eevee',
+]);
+
+const FOSSIL_ROOT_IDS = new Set([
+  'omanyte', 'kabuto', 'aerodactyl', 'lileep', 'anorith',
+  'cranidos', 'shieldon', 'tirtouga', 'archen', 'tyrunt',
+  'amaura', 'dracozolt', 'arctozolt', 'dracovish', 'arctovish',
+]);
+
+const PSEUDO_LEGENDARY_ROOT_IDS = new Set([
+  'dratini', 'larvitar', 'bagon', 'beldum', 'gible',
+  'deino', 'goomy', 'jangmoo', 'dreepy', 'frigibax',
+]);
+
+const BABY_SPECIES_IDS = new Set([
+  'pichu', 'cleffa', 'igglybuff', 'togepi', 'tyrogue', 'smoochum', 'elekid', 'magby',
+  'azurill', 'wynaut', 'budew', 'chingling', 'bonsly', 'mimejr', 'happiny', 'munchlax',
+  'riolu', 'mantyke', 'toxel',
+]);
+
+const ARTIFICIAL_ROOT_IDS = new Set([
+  'magnemite', 'voltorb', 'grimer', 'koffing', 'porygon', 'ditto', 'mewtwo',
+  'unown', 'baltoy', 'castform', 'shuppet', 'beldum', 'bronzor', 'rotom',
+  'trubbish', 'vanillite', 'klink', 'litwick', 'golett', 'genesect',
+  'honedge', 'klefki', 'typenull', 'magearna', 'meltan', 'sinistea',
+  'cufant', 'duraludon', 'varoom', 'gimmighoul', 'poltchageist',
+]);
+
+interface BioOverride {
+  bloc: WorldBlocId;
+  habitat: RealWorldHabitatId;
+  basis: string;
+}
+
+/**
+ * 1) Legendarios, Singulares y Ultraentes anclados estrictamente a su región canónica / lore.
+ */
+const CANONICAL_LEGENDARY_BLOC: Record<string, BioOverride> = {
+  // Galar (Metrópoli)
+  zacian: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Lobo artúrico de la Espada Real' },
+  zamazenta: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Lobo artúrico del Escudo Real' },
+  eternatus: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Dragón cósmico encadenado bajo Wyndon' },
+  calyrex: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Rey ciervo de las Nieves de la Corona' },
+  glastrier: { bloc: 'galar_empire', habitat: 'arctic_boreal', basis: 'Corcel glaciar de Galar' },
+  spectrier: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Corcel espectral de Galar' },
+  regieleki: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Gólem eléctrico de las ruinas de Galar' },
+  regidrago: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Gólem dracónico de las ruinas de Galar' },
+  // Shentai (Asia Oriental)
+  kubfu: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Osezno marcial de los templos de Shentai' },
+  urshifu: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Maestro oso de kung-fu de Shentai' },
+  wochien: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Tablillas malditas de Asia Oriental' },
+  chienpao: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Leopardo de las nieves y espada ritual' },
+  tinglu: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Alce de vasija ceremonial ding' },
+  chiyu: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Pez dorado de abalorios malditos' },
+  tornadus: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Deidad del viento Fujin / genio oriental' },
+  thundurus: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Deidad del trueno Raijin / genio oriental' },
+  landorus: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Deidad de la fertilidad / tigre oriental' },
+  enamorus: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Deidad primaveral / tortuga serpiente' },
+  // Kalos
+  xerneas: { bloc: 'kalos', habitat: 'western_europe', basis: 'Ciervo europeo de la vida eterna' },
+  yveltal: { bloc: 'kalos', habitat: 'western_europe', basis: 'Ave rapaz mítica de la extinción' },
+  zygarde: { bloc: 'kalos', habitat: 'western_europe', basis: 'Serpiente guardiana del ecosistema europeo' },
+  diancie: { bloc: 'kalos', habitat: 'western_europe', basis: 'Princesa gema de las grutas de Kalos' },
+  volcanion: { bloc: 'kalos', habitat: 'western_europe', basis: 'Bestia geotérmica de vapor' },
+  // Paldea
+  koraidon: { bloc: 'paldea', habitat: 'iberia_mediterranean', basis: 'Dragón prehistórico del Cráter de Paldea' },
+  miraidon: { bloc: 'paldea', habitat: 'iberia_mediterranean', basis: 'Dragón bio-eléctrico del futuro' },
+  terapagos: { bloc: 'paldea', habitat: 'iberia_mediterranean', basis: 'Tortuga cristalina del Área Cero' },
+  pecharunt: { bloc: 'paldea', habitat: 'japanese_archipelago', basis: 'Espíritu melocotón Momotaro' },
+  // Alola
+  tapukoko: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Espíritu guardián polinesio (Kū)' },
+  tapulele: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Espíritu guardián polinesio (Kāne)' },
+  tapubulu: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Espíritu guardián polinesio (Lono)' },
+  tapufini: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Espíritu guardián polinesio (Kanaloa)' },
+  cosmog: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Nebulosa interdimensional de Alola' },
+  cosmoem: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Protoestrella de Alola' },
+  solgaleo: { bloc: 'alola', habitat: 'pacific_islands', basis: 'León solar emisario del cosmos' },
+  lunala: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Murciélago lunar emisario del cosmos' },
+  necrozma: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Prisma devorador de luz' },
+  typenull: { bloc: 'alola', habitat: 'artificial_urban', basis: 'Quimera sintética anti-Ultraentes' },
+  silvally: { bloc: 'alola', habitat: 'artificial_urban', basis: 'Quimera sintética liberada' },
+  magearna: { bloc: 'kalos', habitat: 'artificial_urban', basis: 'Autómata de relojería real' },
+  marshadow: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Espíritu guerrero de las sombras' },
+  zeraora: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Lince eléctrico de tormenta' },
+  meltan: { bloc: 'galar_empire', habitat: 'artificial_urban', basis: 'Metal líquido experimental' },
+  melmetal: { bloc: 'galar_empire', habitat: 'artificial_urban', basis: 'Coloso de metal líquido industrial' },
+  // Ultra Beasts (anclados a su Cacería UB exacta)
+  stakataka: { bloc: 'kalos', habitat: 'western_europe', basis: 'UB-09 Bloques · Fortaleza alienígena (Pirineos)' },
+  xurkitree: { bloc: 'paldea', habitat: 'iberia_mediterranean', basis: 'UB-03 Resplandor · Cableado vivo (Área Cero)' },
+  pheromosa: { bloc: 'sand_crescent', habitat: 'middle_east_desert', basis: 'UB-02 Elegancia · Mantis/cucaracha alba (Miraj)' },
+  nihilego: { bloc: 'galar_empire', habitat: 'artificial_urban', basis: 'UB-01 Parásito · Medusa de cristal (Isla Æos)' },
+  poipole: { bloc: 'monsoon_archipelago', habitat: 'southeast_asia_monsoon', basis: 'UB-07 Viscoso · Aguijón tóxico (Vayra)' },
+  naganadel: { bloc: 'monsoon_archipelago', habitat: 'southeast_asia_monsoon', basis: 'UB-07 Aguijón · Avispa dragón (Vayra)' },
+  kartana: { bloc: 'poke_china', habitat: 'east_asia', basis: 'UB-04 Tajo · Origami letal (Shentai)' },
+  celesteela: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'UB-04 Cohete · Bambú Kaguya (Tohjo)' },
+  buzzwole: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'UB-02 Expansión · Mosquito colosal (Tarran)' },
+  guzzlord: { bloc: 'unova', habitat: 'north_america', basis: 'UB-05 Voracidad · Pozo sin fondo (Aura/Orre)' },
+  blacephalon: { bloc: 'galar_empire', habitat: 'artificial_urban', basis: 'UB-08 Explosivo · Arlequín pirotécnico (Pokétopia)' },
+  // Teselia
+  victini: { bloc: 'unova', habitat: 'north_america', basis: 'Espíritu de la victoria (Teselia)' },
+  cobalion: { bloc: 'unova', habitat: 'north_america', basis: 'Antílope mosquetero de acero' },
+  terrakion: { bloc: 'unova', habitat: 'north_america', basis: 'Buey mosquetero de roca' },
+  virizion: { bloc: 'unova', habitat: 'north_america', basis: 'Gacela mosquetera de pradera' },
+  keldeo: { bloc: 'unova', habitat: 'north_america', basis: 'Potro mosquetero de manantial' },
+  reshiram: { bloc: 'unova', habitat: 'north_america', basis: 'Dragón blanco de la verdad' },
+  zekrom: { bloc: 'unova', habitat: 'north_america', basis: 'Dragón negro de los ideales' },
+  kyurem: { bloc: 'northern_steppe', habitat: 'arctic_boreal', basis: 'Cáscara glacial del dragón original' },
+  meloetta: { bloc: 'unova', habitat: 'north_america', basis: 'Musa de la melodía y la danza' },
+  genesect: { bloc: 'unova', habitat: 'artificial_urban', basis: 'Insecto paleozoico cibernetizado' },
+  // Veridia / Amazonas & Medio Oriente
+  mew: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Ancestro genético oculto en Guyana/Amazonas' },
+  zarude: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Mandril/simio guardián de selva profunda' },
+  hoopa: { bloc: 'sand_crescent', habitat: 'middle_east_desert', basis: 'Genio Djinn de anillos dimensionales' },
+  // Confederación Tohjo (Kanto, Johto, Hoenn, Sinnoh, Kitakami)
+  articuno: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Ave legendaria de ventisca boreal' },
+  zapdos: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Ave del trueno de costas orientales' },
+  moltres: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Ave fénix volcánica' },
+  mewtwo: { bloc: 'poke_japan', habitat: 'artificial_urban', basis: 'Clon genético de Silph Co. / Isla Canela' },
+  raikou: { bloc: 'poke_india', habitat: 'indian_subcontinent', basis: 'Tigre dientes de sable del rayo' },
+  entei: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'León guardián volcánico' },
+  suicune: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Leopardo purificador de aguas' },
+  lugia: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Guardián abisal de los mares de Tohjo' },
+  hooh: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Fénix imperial Fenghuang de Johto' },
+  celebi: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Espíritu guardián del bosque temporal' },
+  regirock: { bloc: 'andes_plata', habitat: 'andes_patagonia', basis: 'Gólem megalítico de roca' },
+  regice: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Gólem antártico de hielo eterno' },
+  registeel: { bloc: 'northern_steppe', habitat: 'arctic_boreal', basis: 'Gólem de aleación subterránea' },
+  latias: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Dragón eón supersónico' },
+  latios: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Dragón eón supersónico' },
+  kyogre: { bloc: 'poke_japan', habitat: 'pacific_islands', basis: 'Orca primordial de los océanos' },
+  groudon: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Behemot tectónico continental' },
+  rayquaza: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Dragón estratosférico de Hoenn' },
+  jirachi: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Estrella de los deseos (Tanabata)' },
+  deoxys: { bloc: 'poke_japan', habitat: 'artificial_urban', basis: 'Virus espacial mutado por láser' },
+  uxie: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Espíritu lacustre de la sabiduría' },
+  mesprit: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Espíritu lacustre de la emoción' },
+  azelf: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Espíritu lacustre de la voluntad' },
+  dialga: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Deidad del tiempo de Sinnoh' },
+  palkia: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Deidad del espacio de Sinnoh' },
+  heatran: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Bestia magmática de Montaña Dura' },
+  regigigas: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Titán creador de continentes' },
+  giratina: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Dragón renegado del Mundo Distorsión' },
+  cresselia: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Cisne lunar de los sueños' },
+  phione: { bloc: 'poke_japan', habitat: 'pacific_islands', basis: 'Ángel marino (Clione) de aguas templadas' },
+  manaphy: { bloc: 'poke_japan', habitat: 'pacific_islands', basis: 'Príncipe marino (Clione)' },
+  darkrai: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Espíritu de las pesadillas (Isla Lunanueva)' },
+  shaymin: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Erizo floral de gratitud' },
+  arceus: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Deidad creadora del universo Pokémon' },
+  okidogi: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Perro guardián de Kitakami' },
+  munkidori: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Macaco táctico de Kitakami' },
+  fezandipiti: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Faisán venenoso de Kitakami' },
+  ogerpon: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Oni enmascarado de Kitakami' },
+};
+
+/**
+ * 2) Mapeo biogeográfico por línea evolutiva raíz basado en el hábitat real del animal en la Tierra
+ *    y alineado con el bloque regional donde se desbloquea en campaña.
+ */
+const ANIMAL_LINE_BIO_OVERRIDES: Record<string, BioOverride> = {
+  // Oceanía / Tarran (poke_australia)
+  kangaskhan: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'Canguro marsupial del Outback' },
+  komala: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'Koala arborícola de eucalipto' },
+  helioptile: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'Lagarto con chorreras australiano' },
+  mareanie: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'Estrella corona de espinas (Gran Barrera)' },
+  sandshrew: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'Equidna / armadillo de desierto' },
+  doduo: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'Emú / ave corredora de llanura' },
+  ekans: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'Serpiente taipán / cobra venenosa' },
+  spinarak: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'Araña tejedora del Outback' },
+  skorupi: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'Escorpión árido venenoso' },
+  salandit: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'Salamandra/lagarto venenoso' },
+  kecleon: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'Camaleón críptico' },
+  flittle: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'Avestruz / casuario corredor' },
+  orthworm: { bloc: 'poke_australia', habitat: 'oceania_outback', basis: 'Lombriz gigante de Gippsland' },
+  // Subcontinente Indio / Tamra (poke_india)
+  cufant: { bloc: 'poke_india', habitat: 'indian_subcontinent', basis: 'Elefante indio (saqueado por la CRU)' },
+  meditite: { bloc: 'poke_india', habitat: 'indian_subcontinent', basis: 'Asceta yogui del subcontinente indio' },
+  phanpy: { bloc: 'poke_india', habitat: 'indian_subcontinent', basis: 'Elefante asiático blindado' },
+  torkoal: { bloc: 'poke_india', habitat: 'indian_subcontinent', basis: 'Tortuga carbonera de Tamra' },
+  litten: { bloc: 'poke_india', habitat: 'indian_subcontinent', basis: 'Tigre de Bengala de fuego' },
+  zangoose: { bloc: 'poke_india', habitat: 'indian_subcontinent', basis: 'Mangosta india' },
+  seviper: { bloc: 'poke_india', habitat: 'indian_subcontinent', basis: 'Víbora asiática' },
+  yungoos: { bloc: 'poke_india', habitat: 'indian_subcontinent', basis: 'Mangosta invasora' },
+  abra: { bloc: 'poke_india', habitat: 'indian_subcontinent', basis: 'Zorro/místico psíquico' },
+  arrokuda: { bloc: 'poke_india', habitat: 'indian_subcontinent', basis: 'Barracuda de costas índicas' },
+  // Mesoamérica y Caribe / Mesoa (aztlan_caribe)
+  hawlucha: { bloc: 'aztlan_caribe', habitat: 'mesoamerica_caribbean', basis: 'Águila real y lucha libre mexicana' },
+  lotad: { bloc: 'aztlan_caribe', habitat: 'mesoamerica_caribbean', basis: 'Nenúfar y danza de lluvia mesoamericana' },
+  maractus: { bloc: 'aztlan_caribe', habitat: 'mesoamerica_caribbean', basis: 'Nopal / cactácea sonora' },
+  wooper: { bloc: 'aztlan_caribe', habitat: 'mesoamerica_caribbean', basis: 'Ajolote de Xochimilco' },
+  natu: { bloc: 'aztlan_caribe', habitat: 'mesoamerica_caribbean', basis: 'Quetzal y tótem solar' },
+  sigilyph: { bloc: 'aztlan_caribe', habitat: 'mesoamerica_caribbean', basis: 'Geoglifo aéreo precolombino' },
+  fuecoco: { bloc: 'aztlan_caribe', habitat: 'mesoamerica_caribbean', basis: 'Cocodrilo de pantano y Día de Muertos' },
+  cacnea: { bloc: 'aztlan_caribe', habitat: 'mesoamerica_caribbean', basis: 'Cactus saguaro de desierto' },
+  capsakid: { bloc: 'aztlan_caribe', habitat: 'mesoamerica_caribbean', basis: 'Chile habanero picante' },
+  bramblin: { bloc: 'aztlan_caribe', habitat: 'mesoamerica_caribbean', basis: 'Planta rodadora de pradera seca' },
+  flamigo: { bloc: 'aztlan_caribe', habitat: 'mesoamerica_caribbean', basis: 'Flamenco del Caribe' },
+  // Amazonas / Veridia (amazonia_veracruz)
+  slakoth: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Perezoso gigante neotropical' },
+  tropius: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Saurópodo bananero de selva' },
+  pikipek: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Tucán y pájaro carpintero tropical' },
+  oranguru: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Primate sabio de dosel selvático' },
+  passimian: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Lémur/primate gregario de selva' },
+  grookey: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Simio percusionista de selva' },
+  bounsweet: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Mangostán tropical' },
+  fomantis: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Mantis orquídea selvática' },
+  aipom: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Mono araña neotropical' },
+  bulbasaur: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Anfibio floral de selva húmeda' },
+  treecko: { bloc: 'amazonia_veracruz', habitat: 'amazon_neotropics', basis: 'Gecko arborícola tropical' },
+  // Andes y Cono Sur / Cordelia (andes_plata)
+  skarmory: { bloc: 'andes_plata', habitat: 'andes_patagonia', basis: 'Cóndor andino de acero' },
+  piplup: { bloc: 'andes_plata', habitat: 'andes_patagonia', basis: 'Pingüino emperador / de Magallanes' },
+  eiscue: { bloc: 'andes_plata', habitat: 'andes_patagonia', basis: 'Pingüino subantártico' },
+  nosepass: { bloc: 'andes_plata', habitat: 'andes_patagonia', basis: 'Moái magnético del Pacífico Sur' },
+  nacli: { bloc: 'andes_plata', habitat: 'andes_patagonia', basis: 'Cristal de sal (Salar de Uyuni)' },
+  larvitar: { bloc: 'andes_plata', habitat: 'andes_patagonia', basis: 'Coloso de alta montaña rocosa' },
+  gligar: { bloc: 'andes_plata', habitat: 'andes_patagonia', basis: 'Escorpión planeador de cañón' },
+  glimmet: { bloc: 'andes_plata', habitat: 'andes_patagonia', basis: 'Mineral cristalino subterráneo' },
+  // África — Sabana y Nilo (free_savanna / poke_africa)
+  litleo: { bloc: 'free_savanna', habitat: 'african_savanna_nile', basis: 'León africano de la sabana' },
+  hippopotas: { bloc: 'poke_africa', habitat: 'african_savanna_nile', basis: 'Hipopótamo de arena y río' },
+  girafarig: { bloc: 'free_savanna', habitat: 'african_savanna_nile', basis: 'Jirafa de la sabana' },
+  blitzle: { bloc: 'free_savanna', habitat: 'african_savanna_nile', basis: 'Cebra eléctrica de llanura' },
+  sandile: { bloc: 'poke_africa', habitat: 'african_savanna_nile', basis: 'Cocodrilo del Nilo / gavial' },
+  yamask: { bloc: 'poke_africa', habitat: 'african_savanna_nile', basis: 'Máscara funeraria y sarcófago egipcio' },
+  riolu: { bloc: 'poke_africa', habitat: 'african_savanna_nile', basis: 'Chacal egipcio (Anubis)' },
+  shinx: { bloc: 'free_savanna', habitat: 'african_savanna_nile', basis: 'Lince/león eléctrico' },
+  vullaby: { bloc: 'free_savanna', habitat: 'african_savanna_nile', basis: 'Buitre carroñero de sabana' },
+  rhyhorn: { bloc: 'free_savanna', habitat: 'african_savanna_nile', basis: 'Rinoceronte acorazado' },
+  rellor: { bloc: 'poke_africa', habitat: 'african_savanna_nile', basis: 'Escarabajo pelotero sagrado (Khepri)' },
+  // Medio Oriente / Miraj (sand_crescent)
+  numel: { bloc: 'sand_crescent', habitat: 'middle_east_desert', basis: 'Dromedario / camello bactriano' },
+  silicobra: { bloc: 'sand_crescent', habitat: 'middle_east_desert', basis: 'Víbora cornuda del desierto' },
+  darumaka: { bloc: 'sand_crescent', habitat: 'middle_east_desert', basis: 'Simio térmico de dunas' },
+  trapinch: { bloc: 'sand_crescent', habitat: 'middle_east_desert', basis: 'Hormiga león de arenas' },
+  gible: { bloc: 'sand_crescent', habitat: 'middle_east_desert', basis: 'Tiburón terrestre de cañón árido' },
+  baltoy: { bloc: 'sand_crescent', habitat: 'middle_east_desert', basis: 'Ídolo de arcilla antiguo' },
+  // Asia Oriental / Shentai (poke_china)
+  pancham: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Oso panda gigante' },
+  mienfoo: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Armiño de artes marciales' },
+  dratini: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Dragón serpiente oriental' },
+  tepig: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Jabalí guerrero (Zhu Bajie)' },
+  chimchar: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Rey Mono (Sun Wukong)' },
+  vulpix: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Zorro de nueve colas (Huli Jing / Kitsune)' },
+  drampa: { bloc: 'poke_china', habitat: 'east_asia', basis: 'Dragón anciano de montaña' },
+  // Sudeste Asiático / Vayra (monsoon_archipelago)
+  croagunk: { bloc: 'monsoon_archipelago', habitat: 'southeast_asia_monsoon', basis: 'Rana dardo venenosa de monzón' },
+  feebas: { bloc: 'monsoon_archipelago', habitat: 'southeast_asia_monsoon', basis: 'Serpiente marina / pez remo' },
+  foongus: { bloc: 'monsoon_archipelago', habitat: 'southeast_asia_monsoon', basis: 'Hongo húmedo de jungla' },
+  jangmoo: { bloc: 'monsoon_archipelago', habitat: 'southeast_asia_monsoon', basis: 'Dragón escamoso de archipiélago' },
+  shroomish: { bloc: 'monsoon_archipelago', habitat: 'southeast_asia_monsoon', basis: 'Hongo boxeador de bosque lluvioso' },
+  // Ártico y Taiga / Borelia & Kovaria (poke_canada / northern_steppe)
+  cubchoo: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Oso polar ártico' },
+  spheal: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Morsa y foca polar' },
+  swinub: { bloc: 'northern_steppe', habitat: 'arctic_boreal', basis: 'Mamut lanudo de la estepa' },
+  cryogonal: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Cristal de nieve boreal' },
+  cetoddle: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Ballena terrestre ártica' },
+  frigibax: { bloc: 'northern_steppe', habitat: 'arctic_boreal', basis: 'Dragón glacial de tundra' },
+  snover: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Abeto nevado de taiga' },
+  teddiursa: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Oso grizzly / pardo boreal' },
+  bidoof: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Castor norteamericano' },
+  stantler: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Reno / alce boreal' },
+  bergmite: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Iceberg ártico' },
+  seel: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Foca y dugongo boreal' },
+  snom: { bloc: 'poke_canada', habitat: 'arctic_boreal', basis: 'Polilla glaciar de tundra' },
+  // Norteamérica / Teselia (unova)
+  rufflet: { bloc: 'unova', habitat: 'north_america', basis: 'Águila calva norteamericana' },
+  bouffalant: { bloc: 'unova', habitat: 'north_america', basis: 'Bisonte americano de las praderas' },
+  patrat: { bloc: 'unova', habitat: 'north_america', basis: 'Perro de la pradera' },
+  deerling: { bloc: 'unova', habitat: 'north_america', basis: 'Ciervo de cola blanca' },
+  drilbur: { bloc: 'unova', habitat: 'north_america', basis: 'Topo excavador de túneles' },
+  cottonee: { bloc: 'unova', habitat: 'north_america', basis: 'Semilla de algodón / diente de león' },
+  larvesta: { bloc: 'unova', habitat: 'north_america', basis: 'Polilla solar (Saturniidae)' },
+  deino: { bloc: 'unova', habitat: 'north_america', basis: 'Hidra dracónica de cuevas' },
+  zorua: { bloc: 'unova', habitat: 'north_america', basis: 'Zorro ilusionista de bosques' },
+  // Reino Unido / Galar (galar_empire)
+  rookidee: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Cuervo real de la Torre de Londres' },
+  wooloo: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Oveja de las Tierras Altas' },
+  yamper: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Corgi galés de la Corona' },
+  nickit: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Zorro rojo británico' },
+  impidimp: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Duende/goblin del folklore celta' },
+  dreepy: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Diplocaulus espectral y caza furtivo' },
+  rolycoly: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Carbón de la Revolución Industrial' },
+  toxel: { bloc: 'galar_empire', habitat: 'british_isles', basis: 'Salamandra punk británica' },
+  sinistea: { bloc: 'galar_empire', habitat: 'artificial_urban', basis: 'Té negro encantado de Wyndon' },
+  ditto: { bloc: 'galar_empire', habitat: 'artificial_urban', basis: 'Monopolio genético del Último Ditto (CRU)' },
+  // Francia / Kalos (kalos)
+  furfrou: { bloc: 'kalos', habitat: 'western_europe', basis: 'Caniche francés de salón' },
+  klefki: { bloc: 'kalos', habitat: 'artificial_urban', basis: 'Llavero feérico de castillos' },
+  flabebe: { bloc: 'kalos', habitat: 'western_europe', basis: 'Hada floral europea' },
+  honedge: { bloc: 'kalos', habitat: 'artificial_urban', basis: 'Espada y escudo medieval encantados' },
+  fletchling: { bloc: 'kalos', habitat: 'western_europe', basis: 'Petirrojo y halcón peregrino' },
+  froakie: { bloc: 'kalos', habitat: 'western_europe', basis: 'Rana ninja de estanques' },
+  skiddo: { bloc: 'kalos', habitat: 'western_europe', basis: 'Cabra montesa alpina' },
+  smeargle: { bloc: 'kalos', habitat: 'western_europe', basis: 'Beagle pintor bohemio' },
+  // Iberia / Paldea (paldea)
+  lechonk: { bloc: 'paldea', habitat: 'iberia_mediterranean', basis: 'Cerdo ibérico de dehesa' },
+  smoliv: { bloc: 'paldea', habitat: 'iberia_mediterranean', basis: 'Olivo mediterráneo' },
+  fidough: { bloc: 'paldea', habitat: 'iberia_mediterranean', basis: 'Perro panadero de masa madre' },
+  sprigatito: { bloc: 'paldea', habitat: 'iberia_mediterranean', basis: 'Lince ibérico / gato floral' },
+  quaxly: { bloc: 'paldea', habitat: 'iberia_mediterranean', basis: 'Pato bailarín ibérico' },
+  charcadet: { bloc: 'paldea', habitat: 'iberia_mediterranean', basis: 'Escudero de armadura flamígera' },
+  gimmighoul: { bloc: 'paldea', habitat: 'artificial_urban', basis: 'Cofre de doblones encantado' },
+  varoom: { bloc: 'paldea', habitat: 'artificial_urban', basis: 'Motor de combustión viviente' },
+  // Pacífico / Alola (alola)
+  comfey: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Guirnalda lei hawaiana' },
+  rowlet: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Lechuza pueo hawaiana' },
+  popplio: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Foca monje hawaiana / sirena' },
+  cutiefly: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Mosca abeja tropical' },
+  wishiwashi: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Cardumen de sardinas del Pacífico' },
+  dewpider: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Araña acuática de burbuja' },
+  mimikyu: { bloc: 'alola', habitat: 'pacific_islands', basis: 'Entidad disfrazada de trapo' },
+  // Japón / Tohjo (poke_japan)
+  pikachu: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Pika / roedor eléctrico de Tohjo' },
+  eevee: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Zorro fénec adaptable de Tohjo' },
+  magikarp: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Carpa koi y leyenda de la Puerta del Dragón' },
+  pawniard: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Samurái / shogun de acero' },
+  nincada: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Cigarra ninja de bosques orientales' },
+  duskull: { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: 'Yokai linterna/espectro' },
+  porygon: { bloc: 'poke_japan', habitat: 'artificial_urban', basis: 'Software poligonal de Silph Co.' },
+  magnemite: { bloc: 'poke_japan', habitat: 'artificial_urban', basis: 'Unidad electromagnética industrial' },
+  rotom: { bloc: 'poke_japan', habitat: 'artificial_urban', basis: 'Plasma eléctrico de electrodomésticos' },
+  beldum: { bloc: 'poke_japan', habitat: 'artificial_urban', basis: 'Supercomputadora metálica (Devon)' },
+};
+
+let cachedFullImperialDex: FullImperialPokedexEntry[] | null = null;
+
+function getRootSpeciesId(speciesName: string): string {
+  let cur = Dex.species.get(speciesName);
+  let guard = 0;
+  while (cur.exists && cur.prevo && guard < 5) {
+    const prev = Dex.species.get(cur.prevo);
+    if (!prev.exists) break;
+    cur = prev;
+    guard++;
+  }
+  return toID(cur.baseSpecies || cur.name);
+}
+
+function classifyPokedexCategory(sp: ReturnType<typeof Dex.species.get>, rootId: string): PokedexSpeciesCategory {
+  const tags = sp.tags ?? [];
+  if (tags.includes('Ultra Beast')) return 'Ultra Beast';
+  if (tags.includes('Paradox')) return 'Paradox';
+  if (tags.includes('Mythical')) return 'Mythical';
+  if (tags.includes('Restricted Legendary')) return 'Legendary';
+  if (tags.includes('Sub-Legendary')) return 'Sub-Legendary';
+  if (PSEUDO_LEGENDARY_ROOT_IDS.has(rootId)) return 'Pseudo-Legendary';
+  if (FOSSIL_ROOT_IDS.has(rootId)) return 'Fossil';
+  if (STARTER_ROOT_IDS.has(rootId)) return 'Starter';
+  if (BABY_SPECIES_IDS.has(toID(sp.name))) return 'Baby';
+  return 'Estándar';
+}
+
+function buildShopSpeciesToBlocMap(): Map<string, WorldBlocId> {
+  const map = new Map<string, WorldBlocId>();
+  for (const [blocId, pool] of Object.entries(REGIONAL_FAUNA_POOLS) as Array<[WorldBlocId, Array<{ species: string }>]>) {
+    for (const item of pool) {
+      const spId = toID(item.species);
+      if (!map.has(spId)) map.set(spId, blocId);
+      const rootId = getRootSpeciesId(item.species);
+      if (!map.has(rootId)) map.set(rootId, blocId);
+    }
+  }
+  return map;
+}
+
+function resolveBiogeography(
+  sp: ReturnType<typeof Dex.species.get>,
+  rootId: string,
+  category: PokedexSpeciesCategory,
+  shopBlocMap: Map<string, WorldBlocId>,
+): BioOverride & { isArtificial: boolean } {
+  const id = toID(sp.name);
+  const baseId = toID(sp.baseSpecies || sp.name);
+  const isArtificial = ARTIFICIAL_ROOT_IDS.has(rootId) || ARTIFICIAL_ROOT_IDS.has(baseId);
+
+  // 1. Canonical Legendaries / Mythicals / Ultra Beasts
+  const legendOverride = CANONICAL_LEGENDARY_BLOC[id] ?? CANONICAL_LEGENDARY_BLOC[baseId] ?? CANONICAL_LEGENDARY_BLOC[rootId];
+  if (legendOverride) {
+    return { ...legendOverride, isArtificial };
+  }
+
+  // Paradox Pokémon → Paldea (Área Cero)
+  if (category === 'Paradox') {
+    return {
+      bloc: 'paldea',
+      habitat: 'iberia_mediterranean',
+      basis: 'Anomalía temporal del Cráter de Paldea (Área Cero)',
+      isArtificial: sp.name.startsWith('Iron '),
+    };
+  }
+
+  // Regional forms override (Alola / Galar / Hisui / Paldea)
+  if (sp.forme === 'Alola') {
+    return { bloc: 'alola', habitat: 'pacific_islands', basis: `Forma insular de Alola (${sp.types.join('/')})`, isArtificial };
+  }
+  if (sp.forme === 'Galar') {
+    return { bloc: 'galar_empire', habitat: 'british_isles', basis: `Forma metropolitana de Galar (${sp.types.join('/')})`, isArtificial };
+  }
+  if (sp.forme === 'Hisui') {
+    return { bloc: 'poke_japan', habitat: 'japanese_archipelago', basis: `Forma ancestral de Hisui/Tohjo (${sp.types.join('/')})`, isArtificial };
+  }
+  if (sp.forme === 'Paldea') {
+    return { bloc: 'paldea', habitat: 'iberia_mediterranean', basis: `Forma regional de Paldea (${sp.types.join('/')})`, isArtificial };
+  }
+
+  // 2. Curated Animal-Basis Evolution-Line Override
+  const animalOverride = ANIMAL_LINE_BIO_OVERRIDES[id] ?? ANIMAL_LINE_BIO_OVERRIDES[baseId] ?? ANIMAL_LINE_BIO_OVERRIDES[rootId];
+  if (animalOverride) {
+    return { ...animalOverride, isArtificial };
+  }
+
+  // 3. Exact Shop Regional Fauna Pool match (ensures 100% alignment with in-game unlock!)
+  const shopBloc = shopBlocMap.get(id) ?? shopBlocMap.get(baseId) ?? shopBlocMap.get(rootId);
+  if (shopBloc) {
+    const habitat = isArtificial ? 'artificial_urban' : WORLD_BLOC_TO_HABITAT[shopBloc];
+    return {
+      bloc: shopBloc,
+      habitat,
+      basis: isArtificial
+        ? `Constructo / objeto regional (${sp.types.join('/')})`
+        : `Fauna ${sp.types.join('/')} del bioma ${REAL_WORLD_HABITAT_META[habitat].shortLabel}`,
+      isArtificial,
+    };
+  }
+
+  // 4. Deterministic Biome + Generation fallback (zero species left unassigned)
+  const types = sp.types;
+  let bloc: WorldBlocId;
+  if (types.includes('Ice')) {
+    bloc = sp.num % 2 === 0 ? 'poke_canada' : 'northern_steppe';
+  } else if (types.includes('Ground') || (types.includes('Rock') && category !== 'Fossil')) {
+    bloc = sp.num % 3 === 0 ? 'sand_crescent' : sp.num % 3 === 1 ? 'andes_plata' : 'poke_africa';
+  } else if (isArtificial) {
+    bloc = sp.gen === 8 ? 'galar_empire' : sp.gen === 5 ? 'unova' : sp.gen === 6 ? 'kalos' : 'poke_japan';
+  } else if (sp.gen === 8) {
+    bloc = 'galar_empire';
+  } else if (sp.gen === 6) {
+    bloc = 'kalos';
+  } else if (sp.gen === 9) {
+    bloc = 'paldea';
+  } else if (sp.gen === 7) {
+    bloc = 'alola';
+  } else if (sp.gen === 5) {
+    bloc = 'unova';
+  } else if (types.includes('Grass') || types.includes('Bug')) {
+    bloc = sp.num % 3 === 0 ? 'amazonia_veracruz' : sp.num % 3 === 1 ? 'monsoon_archipelago' : 'aztlan_caribe';
+  } else if (types.includes('Water')) {
+    bloc = sp.num % 3 === 0 ? 'poke_australia' : sp.num % 3 === 1 ? 'alola' : 'poke_japan';
+  } else if (types.includes('Fire') || types.includes('Fighting')) {
+    bloc = sp.num % 3 === 0 ? 'poke_india' : sp.num % 3 === 1 ? 'poke_china' : 'free_savanna';
+  } else {
+    bloc = 'poke_japan';
+  }
+
+  const habitat = isArtificial ? 'artificial_urban' : WORLD_BLOC_TO_HABITAT[bloc];
+  return {
+    bloc,
+    habitat,
+    basis: isArtificial
+      ? `Entidad artificial / urbana (${types.join('/')})`
+      : `Fauna ${types.join('/')} · ${REAL_WORLD_HABITAT_META[habitat].shortLabel}`,
+    isArtificial,
+  };
+}
+
+/**
+ * Returns the complete Gen 1–9 Biogeographic Imperial Pokédex (~1,080 entries: all 1,025 base
+ * species + regional Alola/Galar/Hisui/Paldea formes), ordered by the Eurocentric Imperial Index
+ * (Galar → Kalos → Paldea → Alola → Teselia → Sinnoh → Johto → Kanto → Hoenn).
+ */
+export function getFullImperialPokedexEntries(): FullImperialPokedexEntry[] {
+  if (cachedFullImperialDex) return cachedFullImperialDex;
+
+  const blocById = new Map(WORLD_BLOCS.map((b) => [b.id, b]));
+  const shopBlocMap = buildShopSpeciesToBlocMap();
+  const mythicMap = new Map(MYTHIC_CODEX_ENTRIES.map((m) => [toID(m.species), m]));
+  const allowedFormes = new Set(['Alola', 'Galar', 'Hisui', 'Paldea']);
+
+  const rawEntries: Array<Omit<FullImperialPokedexEntry, 'imperialNum'> & { orderIndex: number }> = [];
+
+  for (const sp of Dex.species.all()) {
+    if (!sp.exists || sp.num <= 0) continue;
+    if (sp.isNonstandard === 'CAP' || sp.isNonstandard === 'Custom' || sp.isNonstandard === 'LGPE') continue;
+    // Include all base species + major regional formes (skip cosmetic/battle-only clutter)
+    if (sp.forme && !allowedFormes.has(sp.forme)) continue;
+
+    const id = toID(sp.name);
+    const rootId = getRootSpeciesId(sp.name);
+    const { region: imperialRegion, orderIndex } = getImperialRegionForSpecies(sp.name);
+    const category = classifyPokedexCategory(sp, rootId);
+    const bio = resolveBiogeography(sp, rootId, category, shopBlocMap);
+    const blocDef = blocById.get(bio.bloc);
+
+    const abilities: string[] = [];
+    if (sp.abilities['0']) abilities.push(sp.abilities['0']);
+    if (sp.abilities['1']) abilities.push(sp.abilities['1']);
+    const hiddenAbility = sp.abilities['H'] || undefined;
+
+    const bst =
+      sp.baseStats.hp +
+      sp.baseStats.atk +
+      sp.baseStats.def +
+      sp.baseStats.spa +
+      sp.baseStats.spd +
+      sp.baseStats.spe;
+
+    const featured = FEATURED_FAUNA_PROPAGANDA[id] ?? FEATURED_FAUNA_PROPAGANDA[toID(sp.baseSpecies || sp.name)];
+    const mythic = mythicMap.get(id) ?? mythicMap.get(toID(sp.baseSpecies || sp.name));
+
+    rawEntries.push({
+      id,
+      nationalNum: sp.num,
+      species: sp.name,
+      imperialRegion,
+      orderIndex,
+      gen: sp.gen,
+      types: [...sp.types],
+      baseStats: {
+        hp: sp.baseStats.hp,
+        atk: sp.baseStats.atk,
+        def: sp.baseStats.def,
+        spa: sp.baseStats.spa,
+        spd: sp.baseStats.spd,
+        spe: sp.baseStats.spe,
+        bst,
+      },
+      abilities,
+      hiddenAbility,
+      heightm: sp.heightm,
+      weightkg: sp.weightkg,
+      eggGroups: [...(sp.eggGroups ?? [])],
+      color: sp.color ?? 'Unknown',
+      category,
+      worldBlocId: bio.bloc,
+      unlockRegionName: blocDef?.name ?? bio.bloc,
+      unlockRegionShort: blocDef?.shortName ?? bio.bloc,
+      realWorldHabitat: bio.habitat,
+      realWorldHabitatLabel: REAL_WORLD_HABITAT_META[bio.habitat].label,
+      animalBasis: bio.basis,
+      isArtificial: bio.isArtificial,
+      crownPropaganda: featured?.crownPropaganda ?? mythic?.crownPropaganda,
+      marginAuthor: featured?.marginAuthor ?? mythic?.marginAuthor,
+      marginNote: featured?.marginNote ?? mythic?.marginNote,
+    });
+  }
+
+  rawEntries.sort((a, b) => {
+    if (a.orderIndex !== b.orderIndex) return a.orderIndex - b.orderIndex;
+    if (a.nationalNum !== b.nationalNum) return a.nationalNum - b.nationalNum;
+    return a.species.localeCompare(b.species);
+  });
+
+  cachedFullImperialDex = rawEntries.map((entry, idx) => {
+    const { orderIndex: _ignored, ...rest } = entry;
+    return {
+      ...rest,
+      imperialNum: idx + 1,
+    };
+  });
+
+  return cachedFullImperialDex;
 }

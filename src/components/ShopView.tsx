@@ -18,9 +18,13 @@ import {
 } from 'lucide-react';
 import {
   CURRENCY_SHORT,
+  isShopItemUnlockedForProfile,
   MAX_SHINY_CHARMS,
   SHINY_CHARM_PRICE,
   SHOP_ITEMS,
+  SHOP_ITEM_TIER_META,
+  type ShopItemCategory,
+  type ShopItemUnlockTier,
 } from '../data/economyCatalog';
 import { computeActiveSocialLinkPerks } from '../data/socialLinksCatalog';
 import { getSpeciesKey } from '../engine/learnsetService';
@@ -105,9 +109,10 @@ export const ShopView: React.FC<ShopViewProps> = ({
   const [hideOwned, setHideOwned] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(SHOP_PAGE_SIZE);
 
-  // Item tab search & category filter
+  // Item tab search, tier & category filter
   const [itemSearch, setItemSearch] = useState('');
-  const [itemCategory, setItemCategory] = useState<'all' | 'Ofensivo' | 'Defensivo' | 'Táctico'>('all');
+  const [itemCategory, setItemCategory] = useState<'all' | ShopItemCategory>('all');
+  const [itemTierFilter, setItemTierFilter] = useState<'all' | ShopItemUnlockTier>('all');
 
   const [toast, setToast] = useState<{ tone: 'ok' | 'err'; text: string } | null>(
     null
@@ -239,10 +244,18 @@ export const ShopView: React.FC<ShopViewProps> = ({
     sortBy,
   ]);
 
+  const unlockedShopItems = useMemo(
+    () => SHOP_ITEMS.filter((it) => isShopItemUnlockedForProfile(it, profile)),
+    [profile]
+  );
+
+  const lockedShopItemsCount = SHOP_ITEMS.length - unlockedShopItems.length;
+
   const filteredShopItems = useMemo(() => {
     const q = itemSearch.trim().toLowerCase();
-    return SHOP_ITEMS.filter((it) => {
+    return unlockedShopItems.filter((it) => {
       if (itemCategory !== 'all' && it.category !== itemCategory) return false;
+      if (itemTierFilter !== 'all' && it.unlockTier !== itemTierFilter) return false;
       if (!q) return true;
       return (
         it.name.toLowerCase().includes(q) ||
@@ -250,7 +263,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
         it.category.toLowerCase().includes(q)
       );
     });
-  }, [itemSearch, itemCategory]);
+  }, [unlockedShopItems, itemSearch, itemCategory, itemTierFilter]);
 
   const showFeedback = (res: { ok: boolean; error?: string }, okMsg: string) => {
     setToast(
@@ -913,35 +926,72 @@ export const ShopView: React.FC<ShopViewProps> = ({
           </div>
         )}
 
-        {/* TAB 2: HELD ITEMS (WITH SEARCH & CATEGORY FILTER FOR MEGA STONES & Z-CRYSTALS!) */}
+        {/* TAB 2: HELD ITEMS (PROGRESSIVE EARLY → MID → LATE GAME) */}
         {tab === 'items' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[220px] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={itemSearch}
-                  onChange={(e) => setItemSearch(e.target.value)}
-                  placeholder="Buscar objeto, Mega Piedra (Charizardite, Metagrossite) o Cristal Z (Firium Z, Dragonium Z)..."
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
-                />
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-[200px] flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={itemSearch}
+                    onChange={(e) => setItemSearch(e.target.value)}
+                    placeholder="Buscar objeto, baya VGC, Megapiedra o Cristal Z..."
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {(['all', 'early', 'mid', 'late'] as const).map((tierKey) => (
+                    <button
+                      key={tierKey}
+                      type="button"
+                      onClick={() => setItemTierFilter(tierKey)}
+                      className={`rounded-lg border px-2 py-1.5 text-[10.5px] font-bold transition cursor-pointer ${
+                        itemTierFilter === tierKey
+                          ? 'border-amber-400 bg-amber-500/20 text-amber-100'
+                          : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {tierKey === 'all' ? 'Etapa: Todas' : tierKey === 'early' ? 'Early' : tierKey === 'mid' ? 'Mid' : 'Late'}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="flex gap-1">
-                {(['all', 'Ofensivo', 'Defensivo', 'Táctico'] as const).map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setItemCategory(cat)}
-                    className={`rounded-lg border px-2.5 py-1.5 text-[10.5px] font-bold transition cursor-pointer ${
-                      itemCategory === cat
-                        ? 'border-amber-400 bg-amber-500/20 text-amber-100'
-                        : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    {cat === 'all' ? 'Todos' : cat}
-                  </button>
-                ))}
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-1">
+                  {(
+                    [
+                      'all',
+                      'Ofensivo',
+                      'Defensivo',
+                      'Táctico',
+                      'Baya VGC',
+                      'Megapiedra',
+                      'Cristal Z',
+                      'Firma / Poder',
+                    ] as const
+                  ).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setItemCategory(cat)}
+                      className={`rounded-lg border px-2.5 py-1 text-[10.5px] font-bold transition cursor-pointer ${
+                        itemCategory === cat
+                          ? 'border-amber-400 bg-amber-500/20 text-amber-100'
+                          : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {cat === 'all' ? 'Todos' : cat}
+                    </button>
+                  ))}
+                </div>
+                {lockedShopItemsCount > 0 && (
+                  <span className="rounded-lg border border-slate-700/80 bg-slate-900/90 px-2.5 py-1 text-[10.5px] font-semibold text-slate-300">
+                    +{lockedShopItemsCount} objetos avanzados se desbloquearán al progresar
+                  </span>
+                )}
               </div>
             </div>
 
@@ -949,16 +999,22 @@ export const ShopView: React.FC<ShopViewProps> = ({
               {filteredShopItems.map((item) => {
                 const owned = profile.inventory.items.includes(item.name);
                 const canAfford = profile.coins >= item.price;
+                const tierMeta = SHOP_ITEM_TIER_META[item.unlockTier];
                 return (
                   <div
                     key={item.name}
                     className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/80 p-4"
                   >
                     <div>
-                      <div className="mb-1.5 flex items-center justify-between">
-                        <span className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-[10px] font-bold text-sky-300">
-                          {item.category}
-                        </span>
+                      <div className="mb-1.5 flex items-center justify-between gap-1.5">
+                        <div className="flex items-center gap-1">
+                          <span className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+                            {item.category}
+                          </span>
+                          <span className={`rounded border px-1.5 py-0.5 text-[9.5px] font-bold ${tierMeta.badgeClass}`}>
+                            {item.unlockTier.toUpperCase()}
+                          </span>
+                        </div>
                         <span className="font-mono-code text-xs font-extrabold text-amber-300">
                           {item.price.toLocaleString()} {CURRENCY_SHORT}
                         </span>
