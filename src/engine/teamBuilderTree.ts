@@ -1607,7 +1607,7 @@ export function resolveChapter2MonotypeBattle(
 ): ResolvedBattleConfig {
   const doctrine = String(flags.steel_doctrine ?? 'scarf_gholdengo');
 
-  // Player: Monotype ELECTRIC (desventaja de tipo brutal vs Tierra, pero repleto de sinergias anti-Tierra!)
+  // Player: Monotype ELECTRIC anti-Tierra (0 ataques Eléctricos muertos · 4 inmunidades a Tierra + Competitive + Grass Knot/Psyshock/Ice Punch!)
   const playerBlocks: ShowdownSetBlock[] = [
     {
       species: 'Rotom-Wash',
@@ -1617,7 +1617,7 @@ export function resolveChapter2MonotypeBattle(
       evs: '252 HP / 212 Def / 44 Spe',
       nature: 'Bold',
       ivs: '0 Atk',
-      moves: ['Hydro Pump', 'Will-O-Wisp', 'Volt Switch', 'Pain Split'],
+      moves: ['Hydro Pump', 'Will-O-Wisp', 'Pain Split', 'Nasty Plot'],
     },
     {
       species: 'Zapdos',
@@ -1629,17 +1629,15 @@ export function resolveChapter2MonotypeBattle(
           ? '248 HP / 220 Def / 40 Spe'
           : '252 SpA / 4 SpD / 252 Spe',
       nature: doctrine === 'bulky_steel' ? 'Bold' : 'Timid',
-      ivs: '0 Atk',
-      moves: ['Hurricane', 'Heat Wave', 'Volt Switch', 'Roost'],
+      moves: ['Hurricane', 'Heat Wave', 'U-turn', 'Roost'],
     },
     {
       species: 'Kilowattrel',
       item: 'Focus Sash',
-      ability: 'Volt Absorb',
+      ability: 'Competitive',
       level: 100,
       evs: '252 SpA / 4 SpD / 252 Spe',
       nature: 'Timid',
-      ivs: '0 Atk',
       moves: ['Hurricane', 'Air Slash', 'Tailwind', 'U-turn'],
     },
     {
@@ -1659,17 +1657,16 @@ export function resolveChapter2MonotypeBattle(
       evs: '252 SpA / 4 SpD / 252 Spe',
       nature: 'Timid',
       ivs: '0 Atk',
-      moves: ['Grass Knot', 'Surf', 'Psychic', 'Nasty Plot'],
+      moves: ['Grass Knot', 'Psyshock', 'Surf', 'Nasty Plot'],
     },
     {
-      species: 'Magnezone',
-      item: 'Air Balloon',
-      ability: 'Sturdy',
+      species: 'Eelektross',
+      item: 'Leftovers',
+      ability: 'Levitate',
       level: 100,
-      evs: '248 HP / 252 Def / 8 SpA',
-      nature: 'Bold',
-      ivs: '0 Atk',
-      moves: ['Flash Cannon', 'Body Press', 'Iron Defense', 'Volt Switch'],
+      evs: '252 HP / 4 Atk / 252 SpA',
+      nature: 'Quiet',
+      moves: ['Giga Drain', 'Flamethrower', 'Knock Off', 'U-turn'],
     },
   ];
 
@@ -1761,11 +1758,11 @@ export function resolveChapter2MonotypeBattle(
     openTeamsheet: false,
     playerName: 'Príncipe Heredero',
     playerCharId: 'prince',
-    rivalName: 'Comandante Telúrico',
-    rivalTitle: 'Casa Rebelde · Monotype Tierra (Arena)',
-    rivalCharId: 'dark_commander',
+    rivalName: 'Lady Terra',
+    rivalTitle: 'Fanática del Monotype · Tierra Meta (Arena)',
+    rivalCharId: 'poketopia_croupier',
     arenaTheme: 'banner-battlefield',
-    playerTeamSummary: 'Monotype Eléctrico (Sinergias Anti-Tierra): Rotom-Wash, Zapdos, Kilowattrel, Iron Hands, Raichu-Alola, Magnezone',
+    playerTeamSummary: 'Monotype Eléctrico (0 ataques Eléctricos muertos): Rotom-Wash, Zapdos, Kilowattrel (Competitive), Iron Hands, Raichu-Alola, Eelektross',
     rivalTeamSummary: 'Monotype Tierra Meta (Arena + Storm Drain + Water Absorb · 6 visibles en Team Preview)',
     playerShowdownPaste: buildShowdownPaste(playerBlocks),
     rivalShowdownPaste: buildShowdownPaste(rivalBlocks),
@@ -1774,11 +1771,11 @@ export function resolveChapter2MonotypeBattle(
       totalSlots: 6,
       intelLabel: 'Puzzle Monotype · Eléctrico vs. Tierra',
       intelNote:
-        'Peleas en desventaja de tipo (Eléctrico vs. Tierra Meta). Aprovecha tus inmunidades a Tierra (Rotom-Wash, Zapdos, Kilowattrel, Magnezone @ Air Balloon), Grass Knot (Raichu-Alola) e Ice Punch (Iron Hands).',
+        'Cero ataques eléctricos muertos: cuentas con 4 inmunidades a Tierra (Rotom-Wash, Zapdos, Kilowattrel, Eelektross), Competitive en Kilowattrel contra Intimidate de Landorus-T, Grass Knot + Psyshock en Raichu-Alola e Ice Punch en Iron Hands.',
       levelCap: 100,
       hasBossAce: false,
       aiScriptHint:
-        'Hippowdon abre con Arena + Stealth Rock para activar Sand Rush en Excadrill; quémalo con Rotom-Wash y usa Grass Knot de Raichu-Alola para derribar a Gastrodon/Hippowdon.',
+        'Hippowdon abre con Arena + Stealth Rock; quema a Excadrill/Great Tusk con Rotom-Wash, entra con Kilowattrel ante Landorus-T para ganar +2 SpA gratis (Competitive), y revienta a Gastrodon/Hippowdon con Grass Knot / Giga Drain y a Clodsire con Psyshock.',
     },
     scriptedEnemyRules,
     traces: [

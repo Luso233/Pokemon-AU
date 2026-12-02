@@ -3,21 +3,22 @@ VAR steel_doctrine = "scarf_gholdengo"
 -> campo_estandartes
 
 === campo_estandartes ===
-Apenas cruzas el canal hacia la frontera ocupada de Kalos, el viento costero hace restallar los estandartes de acero dorado frente a los pendones negros de la Casa Rebelde. Ningún tambor suena: incluso en el exilio, los viejos decretos de Galar se cobran bajo el silencio del cielo gris. # bg: banner-battlefield # speaker: Narrador # char: prince # side: left # pokemon: corviknight # mood: serious
-El decreto antiguo no admite excepciones. Cada casa debe responder únicamente con Pokémon que compartan el linaje de su insignia: Acero por la Corona, Siniestro por la rebelión. # bg: banner-battlefield # speaker: Narrador # char: dark_commander # side: right # pokemon: none # mood: ominous
-Al otro lado del llano, el Comandante Siniestro ajusta sus anteojos con guantes negros y apoya el peso en su bastón de cráneo, estudiando tu línea con cortesía glacial. # bg: banner-battlefield # speaker: Narrador # char: dark_commander # side: right # pokemon: none # mood: smug
-«Acero real contra estandarte negro, Alteza. Veamos si su armadura reluciente sigue pesando igual cuando el terreno empiece a morderles los talones.» # bg: banner-battlefield # speaker: Comandante Siniestro # char: dark_commander # side: right # pokemon: none # mood: smug
-Corviknight abre ligeramente las alas detrás de ti mientras Heatran respira brasas lentas contra la neblina. El frío del páramo te obliga a decidir el pulso con el que abrirá tu casa antes de mostrar los seis estandartes. # bg: banner-battlefield # speaker: Narrador # char: prince # side: left # pokemon: gholdengo # mood: serious
+Al cruzar el canal hacia la frontera ocupada de Kalos, un cartel improvisado cuelga entre dos ruinas de piedra: «CIRCUITO CLANDESTINO DE MONOTYPE — SOLO EQUIPOS DE UN MISMO TIPO». # bg: banner-battlefield # speaker: Narrador # char: prince # side: left # pokemon: zapdos # mood: serious
+Una entrenadora con abanico táctico y cuaderno de tablas de tipos salta de una columna de piedra con los ojos brillando en cuanto reconoce tus Poké Balls. # bg: banner-battlefield # speaker: Narrador # char: poketopia_croupier # side: right # pokemon: hippowdon # mood: confident
+«¡Alto ahí, Alteza! No me importa la política de Galar ni la CRU — aquí solo se habla el idioma sagrado del formato Monotype. Y hoy vas a vivir el verdadero examen de graduación.» # bg: banner-battlefield # speaker: Lady Terra (Fanática del Monotype) # char: poketopia_croupier # side: right # pokemon: excadrill # mood: confident
+«Yo juego Monotype Tierra de Arena: Hippowdon, Excadrill, Landorus-T, Great Tusk, Gastrodon y Clodsire. Uno de los arquetipos más abusivos de toda la historia competitiva. ¿Y tú? Tú vas con Monotype Eléctrico.» # bg: banner-battlefield # speaker: Lady Terra (Fanática del Monotype) # char: poketopia_croupier # side: right # pokemon: landorustherian # mood: smug
+«¡Ojo, no es una trampa injusta! Me encargué de que tus seis Eléctricos no traigan ni un solo ataque eléctrico inútil: tienes cuatro inmunidades a Tierra (Rotom-Wash, Zapdos, Kilowattrel y Eelektross), Competitivo en Kilowattrel para castigar a mi Landorus, Grass Knot + Psyshock en Raichu-Alola e Ice Punch en Iron Hands.» # bg: banner-battlefield # speaker: Lady Terra (Fanática del Monotype) # char: poketopia_croupier # side: right # pokemon: rotomwash # mood: confident
+Zapdos y Rotom-Wash flotan a tu lado listos para el desafío. Antes de pasar al Team Preview y elegir tu Lead, defines con qué postura vas a romper su núcleo de Arena. # bg: banner-battlefield # speaker: Narrador # char: prince # side: left # pokemon: raichualola # mood: serious
 
-* [Apostar por la iniciativa rápida y golpes cortantes antes de que se organicen]
+* [Presión ofensiva máxima: Zapdos Timid + Raichu-Alola con Life Orb para reventar muros]
     ~ steel_doctrine = "scarf_gholdengo"
-    «No les dejemos dictar el ritmo del llano. Si nos movemos primero, sus trucos se quedan a mitad del gesto.» # bg: banner-battlefield # speaker: Príncipe Heredero # char: prince # side: left # pokemon: scizor # mood: confident
+    «Si les dejo respirar, Excadrill y Clodsire van a controlar el tablero. Vamos a castigar cada cambio con Grass Knot, Psyshock y Hurricane.» # bg: banner-battlefield # speaker: Príncipe Heredero # char: prince # side: left # pokemon: raichualola # mood: confident
     -> cierre_monotype
-* [Cerrar filas con peso defensivo y desgastarlos hasta que se rompan solos]
+* [Postura defensiva y desgaste: Zapdos Bold + Raichu-Alola con Focus Sash para asegurar Nasty Plot]
     ~ steel_doctrine = "bulky_steel"
-    «El acero no se dobla en la primera carga. Aguantemos su ímpetu y dejemos que se estrellen contra nuestra muralla.» # bg: banner-battlefield # speaker: Príncipe Heredero # char: prince # side: left # pokemon: heatran # mood: confident
+    «Que gasten su Arena y sus Trampa Rocas. Quemo a sus atacantes físicos con Rotom-Wash, sostengo con Zapdos y remato cuando su núcleo esté roto.» # bg: banner-battlefield # speaker: Príncipe Heredero # char: prince # side: left # pokemon: rotomwash # mood: confident
     -> cierre_monotype
 
 === cierre_monotype ===
-El heraldo deja caer el pañuelo blanco. Los seis representantes de cada casa quedan a la vista sobre el páramo, esperando tu señal para elegir quién dará el primer paso. # bg: banner-battlefield # speaker: Narrador # char: prince # side: left # pokemon: none # mood: serious
+«¡Eso es espíritu Monotype! ¡Saca tus seis Pokémon al Team Preview y enséñame si un Eléctrico bien armado puede tumbar al rey de la Arena!» # bg: banner-battlefield # speaker: Lady Terra (Fanática del Monotype) # char: poketopia_croupier # side: right # pokemon: none # mood: confident
 -> END
