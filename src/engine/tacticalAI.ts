@@ -700,15 +700,35 @@ export function chooseRivalAction(
             continue;
           }
           let avgMult = 1;
+          let allTargetsImmune = false;
           if (spreadReachable.length > 0) {
+            let immuneCount = 0;
             const sum = spreadReachable.reduce((acc, fi) => {
               const sp = ctx.foeActiveSpecies[fi];
               const types = sp ? Dex.species.get(sp).types : ['Normal'];
-              return acc + calcTypeMultiplier(moveData.type, types);
+              const isImmuneL1 = sp
+                ? isTargetImmuneLayer1(
+                    mv.id,
+                    moveData.type,
+                    moveData.category,
+                    moveData.priority ?? 0,
+                    selfAbilityId,
+                    sp,
+                    ctx
+                  )
+                : false;
+              const mult = isImmuneL1 ? 0 : calcTypeMultiplier(moveData.type, types);
+              if (mult === 0) immuneCount++;
+              return acc + mult;
             }, 0);
             avgMult = sum / spreadReachable.length;
+            allTargetsImmune = immuneCount === spreadReachable.length;
           }
-          let score = bp * stab * avgMult;
+          let score = allTargetsImmune ? -140 : bp * stab * avgMult * aggrWeight;
+          if (mv.id === 'fakeout') {
+            const activeTurns = ctx.selfActiveTurns?.[slotIdx] ?? 0;
+            score = activeTurns === 0 && !allTargetsImmune ? score + 95 : -140;
+          }
           if (
             mv.id === 'makeitrain' ||
             mv.id === 'heatwave' ||

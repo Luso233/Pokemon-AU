@@ -52,6 +52,7 @@ import {
   resolvePuzzle2RegigigasBattle,
   resolveThreeKnightsBattle,
   resolveTriplesPhalanxBattle,
+  resolveVgcWorlds2014PachirisuBattle,
   resolveVgcWorlds2024Battle,
   resolveWeatherTerrainsChallengeBattle,
 } from '../src/engine/teamBuilderTree';
@@ -1789,13 +1790,13 @@ async function main() {
   const fixedMatches = chaptersSource.match(/teamEditPolicy:\s*'fixed'/g) ?? [];
   const expectedTotalChapters = Object.keys(CHAPTER_UNLOCK_RULES).length;
   if (
-    expectedTotalChapters !== 40 ||
-    editableMatches.length + fixedMatches.length !== 24 ||
+    expectedTotalChapters !== 41 ||
+    editableMatches.length + fixedMatches.length !== 25 ||
     editableMatches.length < 4 ||
     fixedMatches.length < 8
   ) {
     throw new Error(
-      `Expected 40 total unlock rules and 24 base chapters split between editable & fixed, got rules=${expectedTotalChapters}, editable=${editableMatches.length}, fixed=${fixedMatches.length}`
+      `Expected 41 total unlock rules and 25 base chapters split between editable & fixed, got rules=${expectedTotalChapters}, editable=${editableMatches.length}, fixed=${fixedMatches.length}`
     );
   }
   for (const [cid, rule] of Object.entries(CHAPTER_UNLOCK_RULES)) {
@@ -2135,10 +2136,10 @@ async function main() {
   if (
     campaignMatches.length !== 13 ||
     lockedMatches.length !== 6 ||
-    challengeMatches.length !== 5
+    challengeMatches.length !== 6
   ) {
     throw new Error(
-      `Expected 3-mode distribution 13 campaign / 6 locked / 5 challenge in chapters.ts, got campaign=${campaignMatches.length}, locked=${lockedMatches.length}, challenge=${challengeMatches.length}`
+      `Expected 3-mode distribution 13 campaign / 6 locked / 6 challenge in chapters.ts, got campaign=${campaignMatches.length}, locked=${lockedMatches.length}, challenge=${challengeMatches.length}`
     );
   }
   if (
@@ -4201,6 +4202,73 @@ Bold Nature
   const afterAct1 = applyBattleOutcomeToProfile(afterCh1Dex, 'showcase-triples-phalanx', true, 7).nextProfile;
   if (!isChapterVisible(afterAct1, 'ub-hunt-01-stakataka') || !isChapterVisible(afterAct1, 'ub-hunt-02-xurkitree')) {
     throw new Error('Clearing Act I climax (showcase-triples-phalanx) should unlock UB-01 Stakataka & UB-02 Xurkitree!');
+  }
+
+  // Verify VGC 2014 Worlds (Se Jun Park Pachirisu ★ vs Jeudy Azzarelli) TeamValidator + live Gen 6 match!
+  const vgc14Ink = readFileSync(resolve('src/stories/archive_vgc2014_pachirisu.ink'), 'utf8');
+  const vgc14Runner = new InkVNRunner(vgc14Ink);
+  let v14Frame = vgc14Runner.step();
+  while (!v14Frame.isEnded) {
+    if (v14Frame.canContinue) v14Frame = vgc14Runner.step();
+    else if (v14Frame.choices.length > 0) v14Frame = vgc14Runner.choose(0);
+  }
+  const vgc14Cfg = resolveVgcWorlds2014PachirisuBattle(v14Frame.flags);
+  assertValidTeam('gen6vgc2015', 'VGC 2014 Se Jun Park', vgc14Cfg.playerShowdownPaste);
+  assertValidTeam('gen6vgc2015', 'VGC 2014 Jeudy Azzarelli', vgc14Cfg.rivalShowdownPaste);
+  const { finalSnap: resVgc14 } = await runFullSimMatch('VGC 2014 Se Jun Park', vgc14Cfg, {
+    maxTurns: 40,
+    teamPreviewPick: [1, 2, 3, 6],
+  });
+  if (resVgc14.turn < 1) {
+    throw new Error('VGC 2014 Pachirisu battle failed to progress!');
+  }
+
+  // Verify offline AI Singles immunity fix: Clodsire MUST NOT pick Earthquake against Levitate Eelektross!
+  const { chooseRivalAction } = await import('../src/engine/tacticalAI');
+  const clodVsEelDecision = chooseRivalAction(
+    {
+      active: [
+        {
+          moves: [
+            { move: 'Earthquake', id: 'earthquake', pp: 16, maxpp: 16, target: 'allAdjacent', disabled: false },
+            { move: 'Poison Jab', id: 'poisonjab', pp: 32, maxpp: 32, target: 'normal', disabled: false },
+          ],
+        },
+      ],
+      side: {
+        name: 'Lady Terra',
+        id: 'p2',
+        pokemon: [
+          {
+            ident: 'p2: Clodsire',
+            details: 'Clodsire, L100',
+            condition: '400/400',
+            active: true,
+            stats: { atk: 186, def: 156, spa: 113, spd: 328, spe: 76 },
+            moves: ['earthquake', 'poisonjab'],
+            baseAbility: 'waterabsorb',
+            item: 'blacksludge',
+            pokeball: 'pokeball',
+          },
+        ],
+      },
+    } as any,
+    {
+      format: 'singles',
+      turn: 5,
+      foeActiveSpecies: ['Eelektross'],
+      foeActiveStatus: [''],
+      foeSideConditions: [],
+      selfSideConditions: [],
+      scriptedRules: [],
+      triggeredRuleIds: new Set(),
+      difficultyMode: 'kaizo',
+    }
+  );
+  if (clodVsEelDecision?.command !== 'move 2') {
+    throw new Error(
+      `Offline AI Singles Levitate immunity regression! Expected Clodsire to choose Poison Jab (move 2), got ${clodVsEelDecision?.command}`
+    );
   }
   // Every single entry must have valid region, habitat, and BST > 0
   if (fullDex.some((e) => !e.worldBlocId || !e.realWorldHabitat || e.baseStats.bst <= 0)) {

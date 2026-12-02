@@ -1152,6 +1152,15 @@ export const CHAPTER_MAP_LOCATIONS: Record<string, ChapterMapLocation> = {
     coords: [130.7, 32.6],
     zoom: 4.8,
   },
+  'archive-vgc-2014-pachirisu': {
+    chapterId: 'archive-vgc-2014-pachirisu',
+    blocId: 'unova',
+    locationName: 'Washington D.C. · Archivo Mundial VGC 2014',
+    regionLabel: 'Archivo VGC 2014 · Pachirisu ★',
+    theaterNote: 'Simulación histórica Masters Finals 2014: Se Jun Park (Pachirisu + Mega-Gyarados) vs. Jeudy Azzarelli (Mega-Tyranitar + Salamence).',
+    coords: [-77.0, 38.9],
+    zoom: 4.8,
+  },
   'creator-wolfe-vgc': {
     chapterId: 'creator-wolfe-vgc',
     blocId: 'alola',

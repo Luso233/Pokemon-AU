@@ -9,6 +9,7 @@ import chapterLittleCupInk from '../stories/chapter_littlecup.ink?raw';
 import duel1HonorInk from '../stories/duel1_honor1v1.ink?raw';
 import chapter2MonotypeInk from '../stories/chapter2_monotype.ink?raw';
 import archiveVgc2024Ink from '../stories/archive_vgc2024.ink?raw';
+import archiveVgc2014PachirisuInk from '../stories/archive_vgc2014_pachirisu.ink?raw';
 import challengeLastBastionInk from '../stories/challenge1_last_bastion.ink?raw';
 import survivalGalarMinesInk from '../stories/survival1_galar_mines.ink?raw';
 import showcaseTriplesPhalanxInk from '../stories/showcase_triples_phalanx.ink?raw';
@@ -32,6 +33,7 @@ import {
   resolvePuzzle2RegigigasBattle,
   resolveThreeKnightsBattle,
   resolveTriplesPhalanxBattle,
+  resolveVgcWorlds2014PachirisuBattle,
   resolveVgcWorlds2024Battle,
   resolveWeatherTerrainsChallengeBattle,
 } from '../engine/teamBuilderTree';
@@ -892,11 +894,11 @@ export const CHAPTERS: ChapterDefinition[] = [
   /* ===================== SHOWCASES COMPETITIVOS ===================== */
   {
     id: 'duel-01-honor-1v1',
-    category: 'showcases',
-    number: 'DUELO 01',
+    category: 'puzzles',
+    number: 'PUZZLE 1V1',
     title: 'Duelo de Honor',
     subtitle: 'Una lanza insumisa en la costa de Vayra',
-    tag: 'SHOWCASE · 1V1 A MUERTE',
+    tag: 'PUZZLE · 1V1 A MUERTE',
     format: 'singles',
     formatId: 'gen91v1',
     formatLabel: '1v1 · Pick 1',
@@ -944,8 +946,8 @@ export const CHAPTERS: ChapterDefinition[] = [
   },
   {
     id: 'archive-vgc-2024',
-    category: 'showcases',
-    number: 'ARCHIVO VGC',
+    category: 'archive',
+    number: 'ARCHIVO VGC 2024',
     title: 'Final Mundial 2024: Luca vs. Yuta',
     subtitle: 'Simulación holográfica de Honolulu',
     tag: 'WORLDS · VGC REG G',
@@ -998,12 +1000,67 @@ export const CHAPTERS: ChapterDefinition[] = [
     },
   },
   {
+    id: 'archive-vgc-2014-pachirisu',
+    category: 'archive',
+    number: 'ARCHIVO VGC 2014',
+    title: 'Final Mundial 2014: Se Jun Park (Pachirisu ★)',
+    subtitle: 'Simulación histórica de Washington D.C. · Se Jun Park vs. Jeudy Azzarelli',
+    tag: 'WORLDS 2014 · PACHIRISU',
+    format: 'doubles',
+    formatId: 'gen6vgc2015' as ChapterDefinition['formatId'],
+    formatLabel: 'VGC 2014 · 4v4 Gen 6',
+    difficulty: 'Competitivo',
+    description:
+      'Revive la final más icónica de la historia de VGC: Se Jun Park conquista el Campeonato Mundial 2014 con Pachirisu (Follow Me + Sitrus Berry), Mega-Gyarados y Garchomp frente a Mega-Tyranitar y Salamence de Jeudy Azzarelli.',
+    accentColor: 'cyan',
+    teamEditPolicy: 'fixed',
+    teamMode: 'challenge',
+    showcaseSprite: { species: 'Pachirisu', mode: 'player-ace' },
+    featuredPokemon: ['Pachirisu', 'Gyarados-Mega', 'Garchomp', 'Tyranitar-Mega'],
+    rivalPreview: 'Finalista Mundial VGC 2014',
+    rivalProfile: {
+      name: 'Final Mundial VGC 2014',
+      title: 'Masters Finals · Washington D.C.',
+      bio: 'Reconstrucción histórica Gen 6 VGC 2014 (Bring 6, Pick 4, Megaevolución activa) con Open Teamsheet completo.',
+      tacticalInsight:
+        'Pachirisu (Follow Me + Nuzzle + Super Fang + Volt Absorb) redirige Draco Meteor y abre turnos gratis para Mega-Gyarados.',
+      archetypeTag: 'Archivo · VGC 2014 Pachirisu',
+    },
+    inkSource: archiveVgc2014PachirisuInk,
+    resolveBattleConfig: resolveVgcWorlds2014PachirisuBattle,
+    getEpilogue: (won: boolean, flags: StoryFlags) => {
+      const asJeudy = String(flags.selected_player ?? 'sejun') === 'jeudy';
+      const playerLabel = asJeudy ? 'Jeudy Azzarelli' : 'Se Jun Park';
+      const rivalLabel = asJeudy ? 'Se Jun Park' : 'Jeudy Azzarelli';
+      if (won) {
+        return {
+          headline: '¡Ovación Eterna en Washington D.C.!',
+          subheadline: `${playerLabel} levantó la copa frente a ${rivalLabel} en el Archivo VGC 2014.`,
+          badgeText: 'CAMPEÓN · WORLDS 2014',
+          paragraphs: [
+            asJeudy
+              ? 'Lograste quebrar el muro de Pachirisu y cambiar el desenlace de la final más famosa de Gen 6.'
+              : 'Pachirisu volvió a hacer historia: aguantó la tormenta de Cometa Draco y guió a Mega-Gyarados hacia el campeonato mundial.',
+          ],
+        };
+      }
+      return {
+        headline: `${rivalLabel} Se Lleva la Final de 2014`,
+        subheadline: 'El control de redirección y Megaevolución decidió el cierre.',
+        badgeText: 'DERROTA · REINTENTAR',
+        paragraphs: [
+          'Revisa el Open Teamsheet y aprovecha Follow Me + Nuzzle + Super Fang para frenar a Mega-Tyranitar y Salamence.',
+        ],
+      };
+    },
+  },
+  {
     id: 'showcase-triples-phalanx',
-    category: 'showcases',
-    number: 'CAPÍTULO C',
+    category: 'puzzles',
+    number: 'PUZZLE TRIPLES',
     title: 'La Falange de Hammerlocke',
     subtitle: 'Tres líneas bloqueando el paso hacia el Atlántico',
-    tag: 'TRIPLES · GEN 6',
+    tag: 'PUZZLE · TRIPLES GEN 6',
     format: 'triples',
     formatId: 'gen6triplescustomgame',
     formatLabel: 'Triples 6v6',
@@ -1236,11 +1293,11 @@ export const CHAPTERS: ChapterDefinition[] = [
   },
   {
     id: 'challenge-three-knights',
-    category: 'challenges',
-    number: 'CAPÍTULO D',
+    category: 'puzzles',
+    number: 'PUZZLE 1 VS 3',
     title: 'El Juicio de los Tres Caballeros',
     subtitle: 'Guarnición naval de las Islas Bruma en Cordelia',
-    tag: 'DESAFÍO · 1 VS 3',
+    tag: 'PUZZLE · 1 VS 3 TRIPLES',
     format: 'triples',
     formatId: 'gen6triplescustomgame',
     formatLabel: '1 vs 3 · Triples',

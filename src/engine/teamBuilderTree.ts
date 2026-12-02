@@ -2139,6 +2139,240 @@ export function resolveVgcWorlds2024Battle(
   };
 }
 
+/* ===================== Archivo VGC 2014: Final Mundial Washington D.C. — Se Jun Park (Pachirisu ★) vs. Jeudy Azzarelli ===================== */
+
+export function resolveVgcWorlds2014PachirisuBattle(
+  flags: StoryFlags
+): ResolvedBattleConfig {
+  const selectedPlayer =
+    String(flags.selected_player ?? 'sejun') === 'jeudy' ? 'jeudy' : 'sejun';
+
+  const sejunBlocks: ShowdownSetBlock[] = [
+    {
+      nickname: 'Pachirisu ★',
+      species: 'Pachirisu',
+      item: 'Sitrus Berry',
+      ability: 'Volt Absorb',
+      level: 50,
+      evs: '252 HP / 252 Def / 4 SpD',
+      nature: 'Impish',
+      moves: ['Follow Me', 'Nuzzle', 'Super Fang', 'Protect'],
+    },
+    {
+      species: 'Gyarados',
+      item: 'Gyaradosite',
+      ability: 'Intimidate',
+      level: 50,
+      evs: '4 HP / 252 Atk / 252 Spe',
+      nature: 'Adamant',
+      moves: ['Waterfall', 'Earthquake', 'Dragon Dance', 'Protect'],
+    },
+    {
+      species: 'Garchomp',
+      item: 'Focus Sash',
+      ability: 'Rough Skin',
+      level: 50,
+      evs: '4 HP / 252 Atk / 252 Spe',
+      nature: 'Jolly',
+      moves: ['Dragon Claw', 'Earthquake', 'Rock Slide', 'Protect'],
+    },
+    {
+      species: 'Gardevoir',
+      item: 'Choice Scarf',
+      ability: 'Telepathy',
+      level: 50,
+      evs: '4 HP / 252 SpA / 252 Spe',
+      nature: 'Modest',
+      ivs: '0 Atk',
+      moves: ['Dazzling Gleam', 'Moonblast', 'Psychic', 'Shadow Ball'],
+    },
+    {
+      species: 'Gothitelle',
+      item: 'Leftovers',
+      ability: 'Shadow Tag',
+      level: 50,
+      evs: '252 HP / 4 Def / 252 SpD',
+      nature: 'Sassy',
+      ivs: '0 Atk / 0 Spe',
+      moves: ['Psychic', 'Tickle', 'Trick Room', 'Protect'],
+    },
+    {
+      species: 'Talonflame',
+      item: 'Life Orb',
+      ability: 'Gale Wings',
+      level: 50,
+      evs: '4 HP / 252 Atk / 252 Spe',
+      nature: 'Adamant',
+      moves: ['Brave Bird', 'Flare Blitz', 'Taunt', 'Protect'],
+    },
+  ];
+
+  const jeudyBlocks: ShowdownSetBlock[] = [
+    {
+      species: 'Tyranitar',
+      item: 'Tyranitarite',
+      ability: 'Sand Stream',
+      level: 50,
+      evs: '4 HP / 252 Atk / 252 Spe',
+      nature: 'Jolly',
+      moves: ['Rock Slide', 'Crunch', 'Dragon Dance', 'Protect'],
+    },
+    {
+      species: 'Salamence',
+      item: 'Choice Scarf',
+      ability: 'Intimidate',
+      level: 50,
+      evs: '4 HP / 252 SpA / 252 Spe',
+      nature: 'Timid',
+      ivs: '0 Atk',
+      moves: ['Draco Meteor', 'Dragon Pulse', 'Flamethrower', 'Hydro Pump'],
+    },
+    {
+      species: 'Garchomp',
+      item: 'Rocky Helmet',
+      ability: 'Rough Skin',
+      level: 50,
+      evs: '4 HP / 252 Atk / 252 Spe',
+      nature: 'Jolly',
+      moves: ['Dragon Claw', 'Earthquake', 'Rock Slide', 'Protect'],
+    },
+    {
+      species: 'Zapdos',
+      item: 'Sitrus Berry',
+      ability: 'Pressure',
+      level: 50,
+      evs: '252 HP / 148 Def / 108 SpD',
+      nature: 'Bold',
+      ivs: '0 Atk / 30 Def',
+      moves: ['Thunderbolt', 'Hidden Power Ice', 'Tailwind', 'Roost'],
+    },
+    {
+      species: 'Aegislash',
+      item: 'Leftovers',
+      ability: 'Stance Change',
+      level: 50,
+      evs: '252 HP / 252 SpA / 4 SpD',
+      nature: 'Quiet',
+      ivs: '0 Atk / 0 Spe',
+      moves: ['Shadow Ball', 'Flash Cannon', 'Substitute', 'King\'s Shield'],
+    },
+    {
+      species: 'Rotom-Mow',
+      item: 'Choice Specs',
+      ability: 'Levitate',
+      level: 50,
+      evs: '252 HP / 252 SpA / 4 SpD',
+      nature: 'Modest',
+      ivs: '0 Atk',
+      moves: ['Leaf Storm', 'Thunderbolt', 'Volt Switch', 'Trick'],
+    },
+  ];
+
+  const isPlayingAsJeudy = selectedPlayer === 'jeudy';
+  const playerBlocks = isPlayingAsJeudy ? jeudyBlocks : sejunBlocks;
+  const rivalBlocks = isPlayingAsJeudy ? sejunBlocks : jeudyBlocks;
+
+  const scriptedEnemyRules: ScriptedEnemyRule[] = isPlayingAsJeudy
+    ? [
+        {
+          id: 'vgc14-sejun-t1-followme',
+          turn: 1,
+          actorSpecies: 'Pachirisu',
+          forceMoveId: 'followme',
+          once: true,
+          description: 'Final Mundial 2014 T1: Pachirisu usa Follow Me para absorber Cometa Draco y proteger a Mega-Gyarados.',
+          tauntLine: '«¡Pachirisu, Señuelo! ¡Ningún Cometa Draco va a tocar a Gyarados!»',
+        },
+        {
+          id: 'vgc14-sejun-gyara-dd',
+          turn: 1,
+          actorSpecies: 'Gyarados',
+          forceMoveId: 'dragondance',
+          once: true,
+          description: 'Final Mundial 2014 T1: Gyarados megaevoluciona y baila Danza Dragón detrás de Pachirisu.',
+          tauntLine: '«¡Ahora, Gyarados: Megaevolución y Danza Dragón!»',
+        },
+      ]
+    : [
+        {
+          id: 'vgc14-jeudy-t1-draco',
+          turn: 1,
+          actorSpecies: 'Salamence',
+          forceMoveId: 'dracometeor',
+          targetSpec: 'slot:1',
+          once: true,
+          description: 'Final Mundial 2014 T1: Salamence Choice Scarf dispara Draco Meteor sobre el campo.',
+          tauntLine: '«¡Salamence, Cometa Draco a máxima potencia!»',
+        },
+        {
+          id: 'vgc14-jeudy-ttar-rockslide',
+          turn: 1,
+          actorSpecies: 'Tyranitar',
+          forceMoveId: 'rockslide',
+          once: true,
+          description: 'Final Mundial 2014 T1: Mega-Tyranitar presiona en área con Avalancha bajo la Arena.',
+          tauntLine: '«¡Que caiga la Arena de Washington! ¡Mega-Tyranitar, Avalancha!»',
+        },
+      ];
+
+  return {
+    chapterId: 'archive-vgc-2014-pachirisu',
+    format: 'doubles',
+    formatId: 'gen6vgc2015' as ResolvedBattleConfig['formatId'],
+    formatLabel: 'VGC 2014 Worlds · Bring 6 Pick 4 (Gen 6)',
+    interactiveTeamPreview: true,
+    openTeamsheet: true,
+    preferredRivalTeamOrder: isPlayingAsJeudy ? 'team 1236' : 'team 2154',
+    playerName: isPlayingAsJeudy ? 'Jeudy Azzarelli' : 'Se Jun Park',
+    playerCharId: 'prince',
+    rivalName: isPlayingAsJeudy ? 'Se Jun Park' : 'Jeudy Azzarelli',
+    rivalTitle: isPlayingAsJeudy
+      ? 'Campeón Mundial VGC 2014 · Pachirisu ★'
+      : 'Finalista Mundial VGC 2014 · EE. UU.',
+    rivalCharId: 'champion',
+    arenaTheme: 'vgc-worlds-stage',
+    playerTeamSummary: isPlayingAsJeudy
+      ? 'Jeudy (EE. UU.): Tyranitar-Mega, Salamence, Garchomp, Zapdos, Aegislash, Rotom-Mow'
+      : 'Se Jun Park (Corea): Pachirisu ★, Gyarados-Mega, Garchomp, Gardevoir, Gothitelle, Talonflame',
+    rivalTeamSummary: isPlayingAsJeudy
+      ? 'Se Jun Park (Open Teamsheet): Pachirisu ★, Gyarados-Mega, Garchomp, Gardevoir, Gothitelle, Talonflame'
+      : 'Jeudy Azzarelli (Open Teamsheet): Tyranitar-Mega, Salamence, Garchomp, Zapdos, Aegislash, Rotom-Mow',
+    playerShowdownPaste: buildShowdownPaste(playerBlocks),
+    rivalShowdownPaste: buildShowdownPaste(rivalBlocks),
+    rivalIntel: {
+      visibleSpeciesCount: 6,
+      totalSlots: 6,
+      intelLabel: 'Open Teamsheet · Final Mundial VGC 2014 (Washington D.C.)',
+      intelNote:
+        'Reglas oficiales Gen 6 VGC 2014 (Bring 6, Pick 4, Nv. 50, Megaevolución activa). ¡Pachirisu con Follow Me + Sitrus Berry + Volt Absorb puede redirigir el Draco Meteor de Salamence!',
+      levelCap: 50,
+      hasBossAce: false,
+      aiScriptHint: isPlayingAsJeudy
+        ? 'Se Jun suele abrir con Pachirisu (Follow Me) + Mega-Gyarados (Dragon Dance) y cerrar con Garchomp + Talonflame.'
+        : 'Jeudy suele abrir con Salamence (Scarf Draco Meteor) + Mega-Tyranitar (Rock Slide) y rematar con Aegislash + Zapdos.',
+    },
+    scriptedEnemyRules,
+    traces: [
+      {
+        id: 'vgc14-side',
+        category: 'player-roster',
+        choiceLabel: isPlayingAsJeudy
+          ? 'Bando elegido: Jeudy Azzarelli'
+          : 'Bando elegido: Se Jun Park (Pachirisu ★)',
+        flagKey: 'selected_player',
+        flagValue: selectedPlayer,
+        effectTitle: isPlayingAsJeudy
+          ? 'Piloteas Mega-Tyranitar + Salamence Scarf (EE. UU.)'
+          : 'Piloteas a Pachirisu ★ + Mega-Gyarados (Corea del Sur)',
+        effectDetail: isPlayingAsJeudy
+          ? 'Enfrentas al legendario Pachirisu de Se Jun Park bajo reglas oficiales Gen 6 VGC 2014.'
+          : 'Revive la hazaña histórica de Washington D.C. 2014: Follow Me + Nuzzle + Super Fang + Mega-Gyarados.',
+      },
+    ],
+    flags,
+  };
+}
+
 /* ===================== CAPÍTULO A: El Último Bastión (1 vs 6 Dobles · La Milicia de los Muelles) ===================== */
 
 export function resolveLastBastionBattle(
