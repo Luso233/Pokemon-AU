@@ -13,11 +13,11 @@ export function isTutorialRivalBattle(config: Pick<ResolvedBattleConfig, 'rivalC
   return config.rivalCharId === 'assassin';
 }
 
-/** True for Mr. Tutorial's 2nd+ encounters where pressing Compile/Start dynamically generates a counter-team. */
+/** True for ALL Mr. Tutorial battles where pressing Compile/Start dynamically generates a counter-team. */
 export function shouldCompileDynamicGaryCounter(
   config: Pick<ResolvedBattleConfig, 'rivalCharId' | 'chapterId'>
 ): boolean {
-  return config.rivalCharId === 'assassin' && config.chapterId !== 'ch1-wyndon-chase';
+  return config.rivalCharId === 'assassin';
 }
 
 function getAncestorsOfSpecies(speciesName: string): Set<string> {
@@ -408,10 +408,58 @@ const GARY_COUNTER_POOL: CounterCandidate[] = [
       moves: ['Earth Power', 'Ice Beam', 'Recover', 'Protect'],
     },
   },
+  {
+    bst: 520,
+    counterTypes: ['Fire', 'Ghost', 'Grass', 'Steel', 'Bug'],
+    role: 'breaker',
+    block: {
+      species: 'Chandelure',
+      item: 'Focus Sash',
+      ability: 'Flash Fire',
+      level: 100,
+      teraType: 'Grass',
+      evs: '4 HP / 252 SpA / 252 Spe',
+      ivs: '0 Atk',
+      nature: 'Timid',
+      moves: ['Heat Wave', 'Shadow Ball', 'Energy Ball', 'Protect'],
+    },
+  },
+  {
+    bst: 550,
+    counterTypes: ['Fire', 'Bug', 'Grass', 'Psychic', 'Dark'],
+    role: 'ace',
+    block: {
+      species: 'Volcarona',
+      item: 'Leftovers',
+      ability: 'Flame Body',
+      level: 100,
+      teraType: 'Grass',
+      evs: '252 HP / 4 Def / 252 Spe',
+      ivs: '0 Atk',
+      nature: 'Timid',
+      moves: ['Heat Wave', 'Giga Drain', 'Quiver Dance', 'Protect'],
+    },
+  },
+  {
+    bst: 530,
+    counterTypes: ['Electric', 'Water', 'Dragon', 'Steel', 'Flying'],
+    role: 'breaker',
+    block: {
+      species: 'Archaludon',
+      item: 'Assault Vest',
+      ability: 'Stamina',
+      level: 100,
+      teraType: 'Fairy',
+      evs: '252 HP / 4 Def / 252 SpA',
+      ivs: '0 Atk',
+      nature: 'Modest',
+      moves: ['Flash Cannon', 'Draco Meteor', 'Body Press', 'Snarl'],
+    },
+  },
 ];
 
 /**
- * Deterministic instant offline hard-counter builder under the exact BST ceiling.
+ * Instant offline hard-counter builder under the exact BST ceiling (strictly non-legendary).
  */
 export function buildOfflineGaryCounterTeam(
   playerPaste: string,
@@ -423,12 +471,15 @@ export function buildOfflineGaryCounterTeam(
   const bstCeiling = Math.round(safePlayerBst * BST_CEILING_MULTIPLIER[difficulty]);
   const weaknesses = analyzeTeamTypeWeaknesses(playerPaste);
 
-  const ranked = [...GARY_COUNTER_POOL].sort((a, b) => {
-    const scoreA = a.counterTypes.filter((t) => weaknesses.includes(t)).length;
-    const scoreB = b.counterTypes.filter((t) => weaknesses.includes(t)).length;
-    if (scoreB !== scoreA) return scoreB - scoreA;
-    return a.bst - b.bst;
-  });
+  const nonLegendaryPool = GARY_COUNTER_POOL.filter(
+    (c) => !isRestrictedOrOutOfContextLegendary(c.block.species)
+  );
+  const scored = nonLegendaryPool.map((c) => ({
+    cand: c,
+    score: c.counterTypes.filter((t) => weaknesses.includes(t)).length + Math.random() * 0.85,
+  }));
+  scored.sort((a, b) => b.score - a.score);
+  const ranked = scored.map((s) => s.cand);
 
   const picked: CounterCandidate[] = [];
   let sumBst = 0;

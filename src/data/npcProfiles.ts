@@ -160,12 +160,12 @@ export const NPC_REGISTRY: Record<CharacterId, NpcDefinition> = {
         {
           id: 'assassin-tailwind-blitz',
           label: 'Variante: Tormenta de Velocidad',
-          description: 'Cambia parte de su vanguardia hacia presión veloz con Tornadus e Incineroar.',
+          description: 'Cambia parte de su vanguardia hacia presión veloz con Murkrow e Incineroar (sin legendarios).',
           rivalShowdownPaste: [
-            'Tornadus @ Covert Cloak\nAbility: Prankster\nLevel: 100\nTera Type: Dark\nEVs: 252 HP / 4 Def / 252 Spe\nTimid Nature\nIVs: 0 Atk\n- Tailwind\n- Taunt\n- Bleakwind Storm\n- Protect',
+            'Murkrow @ Eviolite\nAbility: Prankster\nLevel: 100\nTera Type: Ghost\nEVs: 252 HP / 124 Def / 132 SpD\nCalm Nature\nIVs: 0 Atk\n- Tailwind\n- Taunt\n- Foul Play\n- Haze',
             'Incineroar @ Sitrus Berry\nAbility: Intimidate\nLevel: 100\nTera Type: Grass\nEVs: 252 HP / 116 Def / 140 SpD\nCareful Nature\n- Fake Out\n- Flare Blitz\n- Knock Off\n- Parting Shot',
             'Gholdengo @ Life Orb\nAbility: Good as Gold\nLevel: 100\nTera Type: Steel\nEVs: 4 HP / 252 SpA / 252 Spe\nTimid Nature\nIVs: 0 Atk\n- Make It Rain\n- Shadow Ball\n- Thunderbolt\n- Protect',
-            'Heatran @ Leftovers\nAbility: Flash Fire\nLevel: 100\nTera Type: Grass\nEVs: 252 HP / 4 Def / 252 SpA\nModest Nature\nIVs: 0 Atk\n- Heat Wave\n- Flash Cannon\n- Earth Power\n- Protect',
+            'Chandelure @ Leftovers\nAbility: Flash Fire\nLevel: 100\nTera Type: Grass\nEVs: 252 HP / 4 Def / 252 SpA\nModest Nature\nIVs: 0 Atk\n- Heat Wave\n- Shadow Ball\n- Energy Ball\n- Protect',
             'Rillaboom @ Miracle Seed\nAbility: Grassy Surge\nLevel: 100\nTera Type: Fire\nEVs: 252 HP / 252 Atk / 4 SpD\nAdamant Nature\n- Fake Out\n- Grassy Glide\n- Wood Hammer\n- High Horsepower',
             'Kingambit ★ (Kingambit) @ Black Glasses\nAbility: Defiant\nLevel: 102\nTera Type: Dark\nEVs: 252 HP / 252 Atk / 4 SpD\nAdamant Nature\n- Brick Break\n- Iron Head\n- Kowtow Cleave\n- Sucker Punch',
           ].join('\n\n'),

@@ -993,6 +993,21 @@ export interface FieldSideState {
   sideTimers: Record<string, number>;
 }
 
+export interface BattleLogMeta {
+  side?: 'p1' | 'p2';
+  slot?: number;
+  actorName?: string;
+  moveName?: string;
+  moveType?: string;
+  isSpread?: boolean;
+  deltaPct?: number;
+  hpPctAfter?: number;
+  isHeal?: boolean;
+  isFriendlyFire?: boolean;
+  callout?: string;
+  calloutTone?: 'super' | 'resist' | 'immune' | 'crit';
+}
+
 export interface BattleLogEntry {
   id: number;
   turn: number;
@@ -1013,6 +1028,7 @@ export interface BattleLogEntry {
     | 'system'
     | 'win';
   text: string;
+  meta?: BattleLogMeta;
 }
 
 export interface ActiveZMoveOption {

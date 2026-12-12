@@ -19,6 +19,13 @@ import { TeamEditorView } from './components/TeamEditorView';
 import { VersusModeView } from './components/VersusModeView';
 import { VisualNovelView } from './components/VisualNovelView';
 import { ImperialPokedexModal } from './components/ImperialPokedexModal';
+import { GameSettingsModal } from './components/GameSettingsModal';
+import {
+  applyGameSettingsToDom,
+  loadGameSettings,
+  saveGameSettings,
+  type GameSettings,
+} from './engine/gameSettings';
 import prologueArchivistInk from './stories/prologue_archivist.ink?raw';
 import { loadAISettings, saveAISettings } from './engine/aiProvider';
 import { audioManager } from './engine/audioManager';
@@ -141,6 +148,16 @@ export default function App() {
     loadRunHistory
   );
   const [saveLoadModalOpen, setSaveLoadModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [gameSettings, setGameSettings] = useState<GameSettings>(() => {
+    const loaded = loadGameSettings();
+    applyGameSettingsToDom(loaded);
+    return loaded;
+  });
+  const handleUpdateGameSettings = useCallback((next: GameSettings) => {
+    setGameSettings(next);
+    saveGameSettings(next);
+  }, []);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [firebaseConfigEpoch, setFirebaseConfigEpoch] = useState(0);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<
@@ -1403,8 +1420,14 @@ export default function App() {
         revealAllSpoilers={Boolean(profile.devModeEnabled)}
         onClose={() => setImperialPokedexOpen(false)}
       />
-      {(screen === 'home' || screen === 'chapters') && (
-        <div className="fixed bottom-3 right-3 z-40 flex items-center gap-1.5">
+      <GameSettingsModal
+        open={settingsModalOpen}
+        settings={gameSettings}
+        onChange={handleUpdateGameSettings}
+        onClose={() => setSettingsModalOpen(false)}
+      />
+      <div className="fixed bottom-3 right-3 z-40 flex items-center gap-1.5">
+        {(screen === 'home' || screen === 'chapters') && (
           <button
             type="button"
             onClick={() => setImperialPokedexOpen(true)}
@@ -1413,6 +1436,16 @@ export default function App() {
           >
             📖 Índice Real
           </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setSettingsModalOpen(true)}
+          title="Configuración del juego (animaciones, velocidad de texto, colores y marcos)"
+          className="rounded-full border border-slate-700/80 bg-slate-950/90 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 shadow-lg backdrop-blur transition hover:border-amber-400/60 hover:text-amber-200 cursor-pointer"
+        >
+          ⚙️ Ajustes
+        </button>
+        {(screen === 'home' || screen === 'chapters') && (
           <button
             type="button"
             onClick={() => setAudioMuted(audioManager.toggleMute())}
@@ -1421,8 +1454,8 @@ export default function App() {
           >
             {audioMuted ? '🔇' : '🔊'}
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </>
   );
 }

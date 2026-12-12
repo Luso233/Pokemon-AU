@@ -48,6 +48,8 @@ import {
   isTutorialRivalBattle,
   shouldCompileDynamicGaryCounter,
 } from '../engine/garyCounterTeambuilder';
+import { generateRandomPlayerTeam } from '../engine/playerTeamRandomizer';
+import { isLiveLLMConfigured } from '../engine/aiProvider';
 import { resolveProtagonistCharId } from '../engine/playerProfile';
 import { getRivalName } from '../engine/rivalName';
 import {
@@ -248,6 +250,7 @@ export const TeambuilderBriefing: React.FC<TeambuilderBriefingProps> = ({
   const [showQuickPasteBox, setShowQuickPasteBox] = useState(false);
   const [quickPasteDraft, setQuickPasteDraft] = useState('');
   const [isCompilingCounter, setIsCompilingCounter] = useState(false);
+  const [isRandomizingTeam, setIsRandomizingTeam] = useState(false);
   const isTutorialRival = isTutorialRivalBattle(config);
   const isDynamicGaryCounter = shouldCompileDynamicGaryCounter(config);
 
@@ -507,9 +510,45 @@ export const TeambuilderBriefing: React.FC<TeambuilderBriefingProps> = ({
     const finalWithNpc = applyNpcRunModifiers(
       formatSafeConfig,
       difficultyMode,
-      selectedVariantId
+      isDynamicGaryCounter ? 'canonical' : selectedVariantId
     );
-    onLaunchBattle(finalWithNpc);
+    // Preserve dynamically compiled Gary counter-team paste so NPC difficulty overrides never overwrite it!
+    const finalConfig = isDynamicGaryCounter
+      ? { ...finalWithNpc, rivalShowdownPaste: resolvedRivalPaste }
+      : finalWithNpc;
+    onLaunchBattle(finalConfig);
+  };
+
+  const handleRandomizePlayerTeam = async (preferLLM: boolean) => {
+    if (isRandomizingTeam) return;
+    setIsRandomizingTeam(true);
+    try {
+      const res = await generateRandomPlayerTeam({
+        profile,
+        formatId: config.formatId,
+        battleFormat: config.format,
+        aiSettings,
+        preferLLM,
+      });
+      const imp = onImportShowdownPaste(res.showdownPaste);
+      if (!imp.ok) {
+        setNotice({
+          tone: 'err',
+          text: imp.error ?? 'No se pudo cargar el equipo aleatorio.',
+        });
+        return;
+      }
+      if (!useCustomTeam) {
+        setUseCustomTeam(true);
+        onToggleUseCustomTeam?.(true);
+      }
+      setNotice({
+        tone: 'ok',
+        text: `${res.usedLiveLLM ? '✨ IA' : '🎲 Local'}: ${res.speciesNames.join(' · ')} — ${res.strategyNote}`,
+      });
+    } finally {
+      setIsRandomizingTeam(false);
+    }
   };
 
   const handleStart = () => {
@@ -876,6 +915,40 @@ export const TeambuilderBriefing: React.FC<TeambuilderBriefingProps> = ({
                       </div>
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* Player Team Randomizer (Local + LLM) from Unlocked / PC Box / Living Dex */}
+              {(canSwapCustomTeam || canQuickPasteOnSpot) && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-400/30 bg-indigo-500/10 px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-extrabold text-indigo-100">
+                      🎲 Randomizador de Equipo ({profile.devModeEnabled ? 'Living Dex / Pool Completo' : 'Caja PC + Desbloqueados'})
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isRandomizingTeam}
+                      onClick={() => void handleRandomizePlayerTeam(false)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-indigo-400/50 bg-indigo-500/20 px-2.5 py-1.5 text-[11px] font-extrabold text-indigo-100 hover:bg-indigo-500/35 disabled:opacity-50 cursor-pointer"
+                    >
+                      🎲 {isRandomizingTeam ? 'Armando...' : 'Aleatorio Local'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isRandomizingTeam}
+                      onClick={() => void handleRandomizePlayerTeam(true)}
+                      title={
+                        aiSettings && isLiveLLMConfigured(aiSettings)
+                          ? 'Generar equipo sinérgico con tu LLM configurado'
+                          : 'Sin API LLM configurada: usará el generador local'
+                      }
+                      className="inline-flex items-center gap-1 rounded-xl border border-amber-400/50 bg-amber-500/20 px-2.5 py-1.5 text-[11px] font-extrabold text-amber-100 hover:bg-amber-500/35 disabled:opacity-50 cursor-pointer"
+                    >
+                      ✨ {isRandomizingTeam ? 'Pensando...' : aiSettings && isLiveLLMConfigured(aiSettings) ? 'Aleatorio IA (LLM)' : 'Aleatorio IA'}
+                    </button>
+                  </div>
                 </div>
               )}
 

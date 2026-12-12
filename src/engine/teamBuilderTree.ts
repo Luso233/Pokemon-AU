@@ -189,7 +189,7 @@ function createBaseAssassinTeam(): ShowdownSetBlock[] {
       moves: ['Make It Rain', 'Shadow Ball', 'Thunderbolt', 'Protect'],
     },
     {
-      species: 'Heatran',
+      species: 'Chandelure',
       item: 'Leftovers',
       ability: 'Flash Fire',
       level: 100,
@@ -197,7 +197,7 @@ function createBaseAssassinTeam(): ShowdownSetBlock[] {
       evs: '252 HP / 4 Def / 252 SpA',
       nature: 'Modest',
       ivs: '0 Atk',
-      moves: ['Heat Wave', 'Flash Cannon', 'Earth Power', 'Protect'],
+      moves: ['Heat Wave', 'Shadow Ball', 'Energy Ball', 'Protect'],
     },
     {
       species: 'Rillaboom',
@@ -236,13 +236,13 @@ export function resolveChapter1ChaseBattle(
     visibleSpeciesCount = 4;
     intelNote =
       'Desde los tejados identificaste 4 de sus 6 Pokémon y rompiste su apertura counter (forzaste un lead menos agresivo).';
-    // Reorder Assassin team so Heatran + Slowking-Galar lead instead of Grafaiai + Kingambit!
-    const heatran = assassinTeam.find((m) => m.species === 'Heatran')!;
+    // Reorder Assassin team so Chandelure + Slowking-Galar lead instead of Grafaiai + Kingambit!
+    const chandelure = assassinTeam.find((m) => m.species === 'Chandelure')!;
     const slowking = assassinTeam.find((m) => m.species === 'Slowking-Galar')!;
     const rest = assassinTeam.filter(
-      (m) => m.species !== 'Heatran' && m.species !== 'Slowking-Galar'
+      (m) => m.species !== 'Chandelure' && m.species !== 'Slowking-Galar'
     );
-    assassinTeam = [heatran, slowking, ...rest];
+    assassinTeam = [chandelure, slowking, ...rest];
 
     traces.push({
       id: 'chase-route',
@@ -398,7 +398,7 @@ export function resolveChapter1ChaseBattle(
       choiceLabel: 'Reconfiguración Rompe-Acero',
       flagKey: 'prince_prep',
       flagValue: 'anti_steel',
-      effectTitle: 'Cobertura directa vs Kingambit, Gholdengo y Heatran',
+      effectTitle: 'Cobertura directa vs Kingambit, Gholdengo y Chandelure',
       effectDetail:
         'Arcanine aprende Close Combat, Gardevoir cambia Heal Pulse por Mystical Fire y Rotom equipa Shadow Ball.',
     });
@@ -439,13 +439,13 @@ export function resolveChapter1ChaseBattle(
       {
         id: 'provoked-t1-heatwave',
         turn: 1,
-        actorSpecies: 'Heatran',
+        actorSpecies: 'Chandelure',
         forceMoveId: 'heatwave',
         once: true,
         description:
-          'Turno 1 scripteado: Heatran abre agresivamente con Heat Wave.',
+          'Turno 1 scripteado: Chandelure abre agresivamente con Heat Wave.',
         tauntLine:
-          '«¡Ardan todos de una vez! ¡Heatran, Onda Ígnea sin contemplaciones!»',
+          '«¡Ardan todos de una vez! ¡Chandelure, Onda Ígnea sin contemplaciones!»',
       },
       {
         id: 'provoked-kingambit-sucker-bait',

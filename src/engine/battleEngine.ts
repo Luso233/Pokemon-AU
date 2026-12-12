@@ -600,12 +600,17 @@ export class ShowdownBattleController {
     this.listener(this.cloneSnapshot());
   }
 
-  private pushLog(kind: BattleLogEntry['kind'], text: string): void {
+  private pushLog(
+    kind: BattleLogEntry['kind'],
+    text: string,
+    meta?: BattleLogEntry['meta']
+  ): void {
     this.state.log.push({
       id: ++this.logSeq,
       turn: this.state.turn,
       kind,
       text,
+      ...(meta ? { meta } : {}),
     });
   }
 
@@ -2186,7 +2191,13 @@ export class ShowdownBattleController {
         break;
       }
 
+      case 'upkeep': {
+        this.lastAttackSource = null;
+        break;
+      }
+
       case 'turn': {
+        this.lastAttackSource = null;
         this.state.turn = Number(parts[2]) || this.state.turn + 1;
         for (let i = 0; i < this.state.p2.active.length; i++) {
           if (this.state.p2.active[i] && !this.state.p2.active[i]!.fainted) {
@@ -2522,8 +2533,19 @@ export class ShowdownBattleController {
           this.pushLog('status', `📢 ¡Llamaste a ${name}!`);
           break;
         }
+        const isSpreadMove =
+          moveData.target === 'allAdjacent' ||
+          moveData.target === 'allAdjacentFoes' ||
+          moveData.target === 'all';
         this.emitCue({ attackerSide: side, attackerSlot: slotIndex });
-        this.pushLog('move', `${name} usó ${moveName}!`);
+        this.pushLog('move', `${name} usó ${moveName}!`, {
+          side,
+          slot: slotIndex,
+          actorName: name,
+          moveName,
+          moveType: moveData.exists ? moveData.type : 'Normal',
+          isSpread: isSpreadMove,
+        });
 
         if (!isFromSubMove && moveData.id !== 'struggle') {
           const { activeMon, partyMon } = this.getTargetMons(side, slotIndex, name);
@@ -2639,9 +2661,24 @@ export class ShowdownBattleController {
             const fromTag = fromPart
               ? ` (${cleanEffectName(fromPart.replace('[from] ', ''))})`
               : '';
+            const isFriendlyFire = Boolean(
+              !fromPart &&
+                this.lastAttackSource &&
+                this.lastAttackSource.side === side &&
+                this.lastAttackSource.slot !== slotIndex
+            );
+            const friendlyTag = isFriendlyFire ? ' [Fuego Amigo]' : '';
             this.pushLog(
               'damage',
-              `${name} perdió ${delta}% de PS${fromTag} (${cond.hpPercent}% restante).`
+              `${name} perdió ${delta}% de PS${fromTag}${friendlyTag} (${cond.hpPercent}% restante).`,
+              {
+                side,
+                slot: slotIndex,
+                actorName: name,
+                deltaPct: delta,
+                hpPctAfter: cond.hpPercent,
+                isFriendlyFire,
+              }
             );
           }
           if (side === 'p2' && cond.hpPercent > 0 && cond.hpPercent <= 35) {
@@ -2652,23 +2689,38 @@ export class ShowdownBattleController {
           const fromTag = fromPart
             ? ` (${cleanEffectName(fromPart.replace('[from] ', ''))})`
             : '';
+          const healDelta = Math.max(0, cond.hpPercent - prevPercent);
           this.pushLog(
-            'status',
-            `${name} recuperó PS${fromTag} (${cond.hpPercent}%).`
+            'damage',
+            `${name} recuperó PS${fromTag} (${cond.hpPercent}%).`,
+            {
+              side,
+              slot: slotIndex,
+              actorName: name,
+              deltaPct: healDelta,
+              hpPctAfter: cond.hpPercent,
+              isHeal: true,
+            }
           );
         }
         break;
       }
 
       case '-supereffective': {
-        const { side, slotIndex } = parseSlotFromIdent(parts[2] ?? '');
+        const { side, slotIndex, name } = parseSlotFromIdent(parts[2] ?? '');
         this.emitCue({
           targetSide: side,
           targetSlot: slotIndex,
           callout: '¡SÚPER EFICAZ!',
           calloutTone: 'super',
         });
-        this.pushLog('effective', '¡Es súper eficaz!');
+        this.pushLog('effective', '¡Es súper eficaz!', {
+          side,
+          slot: slotIndex,
+          actorName: name,
+          callout: '¡SÚPER EFICAZ!',
+          calloutTone: 'super',
+        });
         if (side === 'p2') {
           this.emitNpcDialogue('onSuperEffective', 'Impacto decisivo');
         }
@@ -2676,14 +2728,20 @@ export class ShowdownBattleController {
       }
 
       case '-resisted': {
-        const { side, slotIndex } = parseSlotFromIdent(parts[2] ?? '');
+        const { side, slotIndex, name } = parseSlotFromIdent(parts[2] ?? '');
         this.emitCue({
           targetSide: side,
           targetSlot: slotIndex,
           callout: 'Poco eficaz',
           calloutTone: 'resist',
         });
-        this.pushLog('effective', 'No es muy eficaz...');
+        this.pushLog('effective', 'No es muy eficaz...', {
+          side,
+          slot: slotIndex,
+          actorName: name,
+          callout: 'Poco eficaz',
+          calloutTone: 'resist',
+        });
         break;
       }
 
@@ -2696,19 +2754,31 @@ export class ShowdownBattleController {
           callout: '¡INMUNE!',
           calloutTone: 'immune',
         });
-        this.pushLog('effective', `No afecta a ${name}.`);
+        this.pushLog('effective', `No afecta a ${name}.`, {
+          side,
+          slot: slotIndex,
+          actorName: name,
+          callout: '¡INMUNE!',
+          calloutTone: 'immune',
+        });
         break;
       }
 
       case '-crit': {
-        const { side, slotIndex } = parseSlotFromIdent(parts[2] ?? '');
+        const { side, slotIndex, name } = parseSlotFromIdent(parts[2] ?? '');
         this.emitCue({
           targetSide: side,
           targetSlot: slotIndex,
           callout: '¡GOLPE CRÍTICO!',
           calloutTone: 'crit',
         });
-        this.pushLog('effective', '¡Golpe crítico!');
+        this.pushLog('effective', '¡Golpe crítico!', {
+          side,
+          slot: slotIndex,
+          actorName: name,
+          callout: '¡GOLPE CRÍTICO!',
+          calloutTone: 'crit',
+        });
         break;
       }
 

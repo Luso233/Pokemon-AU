@@ -35,6 +35,14 @@ import {
   getTypeBadgeClass,
   STATUS_BADGE_STYLES,
 } from '../engine/pokemonVisuals';
+import {
+  getBattleSpeedMultiplier,
+  loadGameSettings,
+  saveGameSettings,
+  subscribeGameSettings,
+  type BattleAnimSpeed,
+  type GameSettings,
+} from '../engine/gameSettings';
 import type {
   ActiveMoveOption,
   AISettings,
@@ -178,17 +186,36 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     zMoveName?: string;
   } | null>(null);
 
-  // Sequential PokéSim-style attack animation & progressive 1-by-1 log playback state
+  // Sequential Pokémon XD-style cinematic attack animation & progressive 1-by-1 log playback state
+  const [gameSettings, setGameSettings] = useState<GameSettings>(() => loadGameSettings());
   const [revealedLogCount, setRevealedLogCount] = useState(0);
-  const [animSpeed, setAnimSpeed] = useState<'normal' | 'fast'>('normal');
   const [playbackFx, setPlaybackFx] = useState<{
     id: number;
+    side?: 'p1' | 'p2';
+    slot?: number;
     actorName: string;
     moveName?: string;
     moveType?: string;
-    fxKind: 'move' | 'damage' | 'heal' | 'boost' | 'faint' | 'switch';
+    isSpread?: boolean;
+    deltaPct?: number;
+    isFriendlyFire?: boolean;
+    callout?: string;
+    calloutTone?: 'super' | 'resist' | 'immune' | 'crit';
+    fxKind: 'move' | 'damage' | 'heal' | 'effective' | 'boost' | 'faint' | 'switch';
     bannerText: string;
   } | null>(null);
+
+  useEffect(() => {
+    return subscribeGameSettings((next) => setGameSettings(next));
+  }, []);
+
+  const cycleBattleSpeed = () => {
+    const order: BattleAnimSpeed[] = ['cinematic', 'normal', 'fast', 'instant'];
+    const nextSpeed = order[(order.indexOf(gameSettings.battleAnimSpeed) + 1) % order.length];
+    const updated = { ...gameSettings, battleAnimSpeed: nextSpeed };
+    setGameSettings(updated);
+    saveGameSettings(updated);
+  };
 
   const startBattle = () => {
     controllerRef.current?.destroy();
@@ -245,52 +272,83 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (len === revealedLogCount) {
       return;
     }
-    // Initial pre-turn-1 setup entries reveal immediately so battle opens snappily
-    if (snapshot.turn === 0) {
+    // Initial pre-turn-1 setup entries OR Instant animation setting reveal immediately
+    const speedMult = getBattleSpeedMultiplier(gameSettings.battleAnimSpeed);
+    if (snapshot.turn === 0 || speedMult === 0) {
       setRevealedLogCount(len);
+      setPlaybackFx(null);
       return;
     }
 
     const nextEntry = snapshot.log[revealedLogCount];
+    const meta = nextEntry.meta;
+
+    // Pokémon XD-style pacing: announce + dance + elemental burst -> individual impacts (including spread & friendly fire) -> effectiveness
     const baseDelay =
       nextEntry.kind === 'move'
-        ? 480
-        : nextEntry.kind === 'faint' || nextEntry.kind === 'switch'
-          ? 420
-          : nextEntry.kind === 'damage' || nextEntry.kind === 'effective' || nextEntry.kind === 'boost'
-            ? 280
-            : 120;
-    const delayMs = animSpeed === 'fast' ? Math.round(baseDelay * 0.45) : baseDelay;
+        ? 1120
+        : nextEntry.kind === 'damage'
+          ? 820
+          : nextEntry.kind === 'effective'
+            ? 680
+            : nextEntry.kind === 'faint' || nextEntry.kind === 'switch'
+              ? 840
+              : nextEntry.kind === 'boost' || nextEntry.kind === 'status' || nextEntry.kind === 'ability'
+                ? 620
+                : nextEntry.kind === 'turn'
+                  ? 420
+                  : 240;
+    const delayMs = Math.max(90, Math.round(baseDelay * speedMult));
 
-    // Trigger PokéSim-style visual FX for this log step
+    // Trigger Pokémon XD-style visual FX for this exact log step
     if (nextEntry.kind === 'move') {
       const m = /^(.+?)\s+usó\s+(.+?)!?$/i.exec(nextEntry.text.trim());
-      const actorName = m ? m[1].trim() : '';
-      const moveName = m ? m[2].replace(/!$/, '').trim() : '';
+      const actorName = meta?.actorName || (m ? m[1].trim() : '');
+      const moveName = meta?.moveName || (m ? m[2].replace(/!$/, '').trim() : '');
       const mvData = moveName ? Dex.moves.get(moveName) : null;
-      const moveType = mvData?.exists ? mvData.type : 'Normal';
+      const moveType = meta?.moveType || (mvData?.exists ? mvData.type : 'Normal');
       setPlaybackFx({
         id: nextEntry.id,
+        side: meta?.side,
+        slot: meta?.slot,
         actorName,
         moveName,
         moveType,
+        isSpread: meta?.isSpread,
         fxKind: 'move',
         bannerText: nextEntry.text,
       });
     } else if (nextEntry.kind === 'damage') {
       const actorMatch = /^(.+?)\s+(perdió|recuperó)/i.exec(nextEntry.text.trim());
-      const isHeal = /recuperó|curó/i.test(nextEntry.text);
+      const isHeal = Boolean(meta?.isHeal || /recuperó|curó/i.test(nextEntry.text));
       setPlaybackFx({
         id: nextEntry.id,
-        actorName: actorMatch ? actorMatch[1].trim() : '',
+        side: meta?.side,
+        slot: meta?.slot,
+        actorName: meta?.actorName || (actorMatch ? actorMatch[1].trim() : ''),
+        deltaPct: meta?.deltaPct,
+        isFriendlyFire: meta?.isFriendlyFire,
         fxKind: isHeal ? 'heal' : 'damage',
+        bannerText: nextEntry.text,
+      });
+    } else if (nextEntry.kind === 'effective') {
+      setPlaybackFx({
+        id: nextEntry.id,
+        side: meta?.side,
+        slot: meta?.slot,
+        actorName: meta?.actorName || '',
+        callout: meta?.callout || nextEntry.text,
+        calloutTone: meta?.calloutTone,
+        fxKind: 'effective',
         bannerText: nextEntry.text,
       });
     } else if (nextEntry.kind === 'boost') {
       const actorMatch = /^(.+?)\s+/i.exec(nextEntry.text.trim());
       setPlaybackFx({
         id: nextEntry.id,
-        actorName: actorMatch ? actorMatch[1].trim() : '',
+        side: meta?.side,
+        slot: meta?.slot,
+        actorName: meta?.actorName || (actorMatch ? actorMatch[1].trim() : ''),
         fxKind: 'boost',
         bannerText: nextEntry.text,
       });
@@ -298,14 +356,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       const actorMatch = /^¡?(.+?)\s+se debilitó/i.exec(nextEntry.text.trim());
       setPlaybackFx({
         id: nextEntry.id,
-        actorName: actorMatch ? actorMatch[1].trim() : '',
+        side: meta?.side,
+        slot: meta?.slot,
+        actorName: meta?.actorName || (actorMatch ? actorMatch[1].trim() : ''),
         fxKind: 'faint',
         bannerText: nextEntry.text,
       });
     } else if (nextEntry.kind === 'switch') {
       setPlaybackFx({
         id: nextEntry.id,
-        actorName: '',
+        side: meta?.side,
+        slot: meta?.slot,
+        actorName: meta?.actorName || '',
         fxKind: 'switch',
         bannerText: nextEntry.text,
       });
@@ -316,22 +378,22 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }, delayMs);
 
     return () => window.clearTimeout(timer);
-  }, [snapshot, revealedLogCount, animSpeed]);
+  }, [snapshot, revealedLogCount, gameSettings.battleAnimSpeed]);
 
   // Clear floating playback FX banner shortly after playback catches up
   useEffect(() => {
     if (!isAnimatingTurn && playbackFx) {
-      const t = window.setTimeout(() => setPlaybackFx(null), 550);
+      const t = window.setTimeout(() => setPlaybackFx(null), 650);
       return () => window.clearTimeout(t);
     }
   }, [isAnimatingTurn, playbackFx]);
 
   // Auto-scroll ONLY inside the dedicated Battle Log container on every revealed entry
   useEffect(() => {
-    if (logContainerRef.current) {
+    if (gameSettings.autoScrollLog && logContainerRef.current) {
       logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
     }
-  }, [revealedLogCount, totalLogLen]);
+  }, [revealedLogCount, totalLogLen, gameSettings.autoScrollLog]);
 
   // Determine active human-controlled side (always 'p1' vs AI; switches between 'p1' and 'p2' in Hotseat)
   const activeSide: 'p1' | 'p2' = useMemo(() => {
@@ -779,19 +841,33 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
 
     const cue = snapshot.lastCue;
-    const fxActorMatches =
-      Boolean(playbackFx?.actorName) &&
-      (mon.name.toLowerCase() === playbackFx!.actorName.toLowerCase() ||
-        mon.species.toLowerCase() === playbackFx!.actorName.toLowerCase());
+    const fxSlotMatches =
+      playbackFx?.side !== undefined && playbackFx?.slot !== undefined
+        ? playbackFx.side === side && playbackFx.slot === slotIdx
+        : Boolean(playbackFx?.actorName) &&
+          (mon.name.toLowerCase() === playbackFx!.actorName.toLowerCase() ||
+            mon.species.toLowerCase() === playbackFx!.actorName.toLowerCase());
     const isHit =
-      (fxActorMatches && playbackFx?.fxKind === 'damage') ||
+      (fxSlotMatches && playbackFx?.fxKind === 'damage') ||
       (!playbackFx && cue?.targetSide === side && cue?.targetSlot === slotIdx);
     const isAttacking =
-      (fxActorMatches && playbackFx?.fxKind === 'move') ||
+      (fxSlotMatches && playbackFx?.fxKind === 'move') ||
       (!playbackFx && cue?.attackerSide === side && cue?.attackerSlot === slotIdx);
-    const isHealedFx = fxActorMatches && playbackFx?.fxKind === 'heal';
-    const isBoostFx = fxActorMatches && playbackFx?.fxKind === 'boost';
-    const showCallout = isHit && cue?.callout;
+    const isHealedFx = fxSlotMatches && playbackFx?.fxKind === 'heal';
+    const isBoostFx = fxSlotMatches && playbackFx?.fxKind === 'boost';
+    const isEffectiveFx = fxSlotMatches && playbackFx?.fxKind === 'effective';
+    const activeCallout = isEffectiveFx
+      ? playbackFx?.callout
+      : isHit && !playbackFx
+        ? cue?.callout
+        : undefined;
+    const activeCalloutTone = isEffectiveFx
+      ? playbackFx?.calloutTone
+      : cue?.calloutTone;
+    const showDamagePop =
+      gameSettings.showDamagePopups &&
+      ((isHit && playbackFx?.fxKind === 'damage' && (playbackFx.deltaPct ?? 0) > 0) ||
+        (isHealedFx && (playbackFx?.deltaPct ?? 0) > 0));
 
     return (
       <PokemonTooltip
@@ -805,18 +881,39 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             mon.fainted ? 'opacity-25 grayscale' : 'opacity-100'
           }`}
         >
-          {showCallout && (
+          {activeCallout && (
             <div
-              key={cue.id}
-              className={`animate-fade-in-up absolute -top-5 z-30 whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-extrabold tracking-wider shadow-lg ${
-                cue.calloutTone === 'super'
+              key={playbackFx?.id ?? cue?.id}
+              className={`animate-fade-in-up absolute -top-6 z-30 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[9.5px] font-extrabold tracking-wider shadow-lg ${
+                activeCalloutTone === 'super'
                   ? 'bg-amber-400 text-slate-950'
-                  : cue.calloutTone === 'crit'
+                  : activeCalloutTone === 'crit'
                     ? 'bg-rose-500 text-white'
-                    : 'border border-slate-600 bg-slate-900 text-slate-200'
+                    : activeCalloutTone === 'immune'
+                      ? 'border border-sky-400/60 bg-slate-900 text-sky-200'
+                      : 'border border-slate-600 bg-slate-900 text-slate-200'
               }`}
             >
-              {cue.callout}
+              {activeCallout}
+            </div>
+          )}
+
+          {showDamagePop && (
+            <div
+              key={`pop-${playbackFx?.id}`}
+              className={`animate-xd-damage-pop pointer-events-none absolute -top-2 left-1/2 z-40 whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono-code text-[11px] font-black shadow-xl ${
+                isHealedFx
+                  ? 'bg-emerald-500 text-slate-950'
+                  : playbackFx?.isFriendlyFire
+                    ? 'border border-amber-300 bg-orange-600 text-white'
+                    : 'bg-rose-600 text-white'
+              }`}
+            >
+              {isHealedFx
+                ? `+${playbackFx?.deltaPct}% PS`
+                : playbackFx?.isFriendlyFire
+                  ? `⚠️ -${playbackFx?.deltaPct}% Fuego Amigo`
+                  : `-${playbackFx?.deltaPct}% PS`}
             </div>
           )}
 
@@ -887,9 +984,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   : 'h-24 w-28 xl:h-28 xl:w-32'
             } ${
               isHit
-                ? 'animate-hit-shake ring-2 ring-rose-400/80 bg-rose-500/20'
+                ? `${playbackFx?.isFriendlyFire ? 'ring-2 ring-orange-400 bg-orange-500/25' : 'ring-2 ring-rose-400/80 bg-rose-500/20'} animate-hit-shake`
                 : isAttacking
-                  ? `${side === 'p1' ? 'animate-lunge-right' : 'animate-lunge-left'} ring-2 ring-amber-300/85 bg-amber-400/15`
+                  ? `${side === 'p1' ? 'animate-xd-dance-right' : 'animate-xd-dance-left'} ring-2 ring-amber-300/90 bg-amber-400/15`
                   : isHealedFx
                     ? 'ring-2 ring-emerald-400/85 bg-emerald-500/20'
                     : isBoostFx
@@ -897,6 +994,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       : 'animate-float-slow'
             }`}
           >
+            {isAttacking && (
+              <span
+                key={`burst-${playbackFx?.id}`}
+                className="animate-xd-burst pointer-events-none absolute inset-1 rounded-full border-2 border-amber-300/80 bg-amber-400/15"
+              />
+            )}
             <PokemonSprite
               species={mon.species}
               side={side}
@@ -1998,7 +2101,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                                 : '⚡'}
                       </span>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {playbackFx?.moveType && (
                             <span
                               className={`rounded border px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${getTypeBadgeClass(
@@ -2008,25 +2111,48 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                               {playbackFx.moveType}
                             </span>
                           )}
+                          {playbackFx?.isSpread && (
+                            <span className="rounded border border-cyan-400/50 bg-cyan-500/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-cyan-200">
+                              🌊 Área
+                            </span>
+                          )}
+                          {playbackFx?.isFriendlyFire && (
+                            <span className="rounded border border-orange-400/60 bg-orange-500/25 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-orange-100">
+                              ⚠️ Fuego Amigo
+                            </span>
+                          )}
                           <p className="truncate text-xs font-extrabold text-white">
                             {playbackFx?.bannerText || 'Ejecutando turno...'}
                           </p>
                         </div>
                         <p className="text-[10px] text-slate-400">
-                          Reproduciendo turno paso a paso ({revealedLogCount}/{totalLogLen})
+                          Turno paso a paso · {gameSettings.battleAnimSpeed === 'cinematic' ? 'Modo XD' : gameSettings.battleAnimSpeed === 'normal' ? 'Normal' : 'Rápido'} ({revealedLogCount}/{totalLogLen})
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRevealedLogCount(totalLogLen);
-                        setPlaybackFx(null);
-                      }}
-                      className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-[11px] font-bold text-amber-200 transition hover:border-amber-400/60 hover:bg-amber-500/15 cursor-pointer"
-                    >
-                      Saltar ⏭
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={cycleBattleSpeed}
+                        className="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[10.5px] font-bold text-slate-200 hover:border-amber-400/50 cursor-pointer"
+                      >
+                        {gameSettings.battleAnimSpeed === 'cinematic'
+                          ? '🎬 XD'
+                          : gameSettings.battleAnimSpeed === 'normal'
+                            ? '▶ 1×'
+                            : '⚡ 2×'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRevealedLogCount(totalLogLen);
+                          setPlaybackFx(null);
+                        }}
+                        className="rounded-xl border border-amber-400/60 bg-amber-500/20 px-3 py-1.5 text-[11px] font-extrabold text-amber-100 transition hover:bg-amber-500/35 cursor-pointer"
+                      >
+                        Skip Animation ⏭
+                      </button>
+                    </div>
                   </div>
                 ) : pendingTargetMove ? (
                   <div>
@@ -2717,15 +2843,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setAnimSpeed((s) => (s === 'normal' ? 'fast' : 'normal'))}
-                  title="Velocidad de animaciones y log paso a paso"
+                  onClick={cycleBattleSpeed}
+                  title="Cambiar velocidad de animaciones (XD Cinematográfico / Normal / Rápido / Instantáneo)"
                   className={`rounded border px-1.5 py-0.5 font-mono-code text-[9px] font-bold transition cursor-pointer ${
-                    animSpeed === 'fast'
+                    gameSettings.battleAnimSpeed === 'cinematic'
                       ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
                       : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400/50'
                   }`}
                 >
-                  {animSpeed === 'fast' ? '⚡ 2×' : '▶ 1×'}
+                  {gameSettings.battleAnimSpeed === 'cinematic'
+                    ? '🎬 XD'
+                    : gameSettings.battleAnimSpeed === 'normal'
+                      ? '▶ 1×'
+                      : gameSettings.battleAnimSpeed === 'fast'
+                        ? '⚡ 2×'
+                        : '⏭ 0×'}
                 </button>
                 <span className="font-mono-code max-w-[10rem] truncate rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[9px] text-slate-400">
                   {snapshot.formatId}

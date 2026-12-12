@@ -162,3 +162,122 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(245, 158, 11, 0.5);
 }
+
+/* ===================== User-Configurable UI Themes, Frames & Scale ===================== */
+:root {
+  --ui-bg: #070b14;
+  --ui-accent: #f59e0b;
+  --ui-frame-border: rgba(245, 158, 11, 0.35);
+}
+
+html[data-ui-theme='royal-gold'] body {
+  background-color: #070b14;
+  --ui-accent: #f59e0b;
+  --ui-frame-border: rgba(245, 158, 11, 0.38);
+}
+
+html[data-ui-theme='orre-shadow'] body {
+  background-color: #0d0718;
+  --ui-accent: #a855f7;
+  --ui-frame-border: rgba(168, 85, 247, 0.5);
+}
+
+html[data-ui-theme='hoenn-emerald'] body {
+  background-color: #061210;
+  --ui-accent: #10b981;
+  --ui-frame-border: rgba(16, 185, 129, 0.48);
+}
+
+html[data-ui-theme='wyndon-crimson'] body {
+  background-color: #14080c;
+  --ui-accent: #ef4444;
+  --ui-frame-border: rgba(239, 68, 68, 0.48);
+}
+
+html[data-ui-theme='classic-gba'] body {
+  background-color: #091426;
+  --ui-accent: #38bdf8;
+  --ui-frame-border: rgba(56, 189, 248, 0.5);
+}
+
+html[data-ui-frame='rpg-classic'] .ui-panel,
+html[data-ui-frame='rpg-classic'] .vn-dialog-box {
+  border-width: 3px !important;
+  border-color: var(--ui-accent) !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.16),
+    0 12px 32px rgba(0, 0, 0, 0.78) !important;
+  border-radius: 12px !important;
+}
+
+html[data-ui-frame='royal-ornate'] .ui-panel,
+html[data-ui-frame='royal-ornate'] .vn-dialog-box {
+  border-width: 2px !important;
+  border-color: var(--ui-accent) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(251, 191, 36, 0.35),
+    0 0 24px color-mix(in srgb, var(--ui-accent) 24%, transparent) !important;
+}
+
+html[data-ui-frame='minimal'] .ui-panel,
+html[data-ui-frame='minimal'] .vn-dialog-box {
+  border-width: 1px !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  box-shadow: none !important;
+}
+
+html[data-text-scale='compact'] {
+  font-size: 14.5px;
+}
+html[data-text-scale='normal'] {
+  font-size: 16px;
+}
+html[data-text-scale='large'] {
+  font-size: 17.5px;
+}
+
+/* ===================== Pokémon XD-Style Cinematic Battle Animations ===================== */
+@keyframes xdAttackDanceRight {
+  0% { transform: translate(0, 0) scale(1); }
+  20% { transform: translate(-8px, -10px) scale(1.06) rotate(-4deg); }
+  45% { transform: translate(28px, -14px) scale(1.14) rotate(5deg); filter: brightness(1.35); }
+  70% { transform: translate(12px, -4px) scale(1.05); }
+  100% { transform: translate(0, 0) scale(1); filter: brightness(1); }
+}
+
+@keyframes xdAttackDanceLeft {
+  0% { transform: translate(0, 0) scale(1); }
+  20% { transform: translate(8px, -10px) scale(1.06) rotate(4deg); }
+  45% { transform: translate(-28px, 12px) scale(1.14) rotate(-5deg); filter: brightness(1.35); }
+  70% { transform: translate(-12px, 4px) scale(1.05); }
+  100% { transform: translate(0, 0) scale(1); filter: brightness(1); }
+}
+
+@keyframes xdPowerBurst {
+  0% { transform: scale(0.35); opacity: 0.95; }
+  55% { transform: scale(1.45); opacity: 0.65; }
+  100% { transform: scale(2.0); opacity: 0; }
+}
+
+@keyframes xdDamagePop {
+  0% { transform: translate(-50%, 6px) scale(0.75); opacity: 0; }
+  22% { transform: translate(-50%, -10px) scale(1.12); opacity: 1; }
+  80% { transform: translate(-50%, -22px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -32px) scale(0.95); opacity: 0; }
+}
+
+.animate-xd-dance-right {
+  animation: xdAttackDanceRight 0.78s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-xd-dance-left {
+  animation: xdAttackDanceLeft 0.78s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-xd-burst {
+  animation: xdPowerBurst 0.72s ease-out forwards;
+}
+
+.animate-xd-damage-pop {
+  animation: xdDamagePop 0.85s ease-out forwards;
+}

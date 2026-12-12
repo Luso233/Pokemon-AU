@@ -20,6 +20,12 @@ import type {
   PersistedPartyState,
   StoryFlags,
 } from '../types/game';
+import {
+  getVnCharDelayMs,
+  loadGameSettings,
+  subscribeGameSettings,
+  type GameSettings,
+} from '../engine/gameSettings';
 import { CharacterPortrait } from './CharacterPortrait';
 import { PokemonIcon, PokemonSprite } from './PokemonSprite';
 import { SceneBackdrop } from './SceneBackdrop';
@@ -140,20 +146,30 @@ export const VisualNovelView: React.FC<VisualNovelViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chapter.id, resumeInkStateJson]);
 
+  const [vnGameSettings, setVnGameSettings] = useState<GameSettings>(() =>
+    loadGameSettings()
+  );
+  useEffect(() => subscribeGameSettings((next) => setVnGameSettings(next)), []);
+
   const fullText = frame?.currentLine?.text ?? '';
   const isTyping = typedLen < fullText.length;
 
   useEffect(() => {
-    setTypedLen(0);
-  }, [frame?.currentLine?.id]);
+    setTypedLen(vnGameSettings.vnTextSpeed === 'instant' ? fullText.length : 0);
+  }, [frame?.currentLine?.id, vnGameSettings.vnTextSpeed, fullText.length]);
 
   useEffect(() => {
     if (!fullText || typedLen >= fullText.length) return;
+    const delay = getVnCharDelayMs(vnGameSettings.vnTextSpeed);
+    if (delay === 0) {
+      setTypedLen(fullText.length);
+      return;
+    }
     const timer = window.setTimeout(() => {
       setTypedLen((prev) => Math.min(fullText.length, prev + 2));
-    }, 15);
+    }, delay);
     return () => window.clearTimeout(timer);
-  }, [fullText, typedLen]);
+  }, [fullText, typedLen, vnGameSettings.vnTextSpeed]);
 
   const handleTriggerBattle = () => {
     if (!frame?.pendingBattleTrigger || !runnerRef.current || !onTriggerMidStoryBattle) {

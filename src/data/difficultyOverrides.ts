@@ -33,10 +33,10 @@ export const CHAPTER_DIFFICULTY_OVERRIDES: Record<
   'ch1-wyndon-chase': {
     standard: [
       {
-        species: 'Heatran',
+        species: 'Chandelure',
         item: 'Charcoal',
-        moves: ['Flamethrower', 'Flash Cannon', 'Earth Power', 'Protect'],
-        scoutingAlert: 'En Estándar Heatran lleva Flamethrower + Charcoal en lugar de Heat Wave.',
+        moves: ['Flamethrower', 'Shadow Ball', 'Energy Ball', 'Protect'],
+        scoutingAlert: 'En Estándar Chandelure lleva Flamethrower + Charcoal en lugar de Heat Wave.',
       },
       {
         species: 'Kingambit',
@@ -47,12 +47,12 @@ export const CHAPTER_DIFFICULTY_OVERRIDES: Record<
     ],
     nightmare: [
       {
-        species: 'Heatran',
+        species: 'Chandelure',
         item: 'Choice Specs',
-        moves: ['Eruption', 'Heat Wave', 'Earth Power', 'Flash Cannon'],
+        moves: ['Overheat', 'Heat Wave', 'Shadow Ball', 'Energy Ball'],
         levelDelta: 3,
         scoutingAlert:
-          '⚠️ DIABLO: Heatran reemplaza su set por Choice Specs + Eruption (Nv. +3). ¡No le regales turno con PS al 100%!',
+          '⚠️ DIABLO: Chandelure reemplaza su set por Choice Specs + Overheat/Heat Wave (Nv. +3).',
       },
       {
         species: 'Kingambit',
