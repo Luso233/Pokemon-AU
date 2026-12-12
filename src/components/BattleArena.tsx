@@ -189,6 +189,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   // Sequential Pokémon XD-style cinematic attack animation & progressive 1-by-1 log playback state
   const [gameSettings, setGameSettings] = useState<GameSettings>(() => loadGameSettings());
   const [revealedLogCount, setRevealedLogCount] = useState(0);
+  // Anti-spoiler visual HP & fainted state per active slot (`p1:0`, `p2:1`, etc.)
+  // Frozen at start of turn and updated step-by-step ONLY when each damage/heal/faint animation plays!
+  const [visualSlotState, setVisualSlotState] = useState<
+    Record<string, { hpPercent: number; fainted: boolean }>
+  >({});
+  const [visualAliveP1, setVisualAliveP1] = useState<number | null>(null);
   const [playbackFx, setPlaybackFx] = useState<{
     id: number;
     side?: 'p1' | 'p2';
@@ -235,6 +241,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setWantZMove(false);
     setPendingTargetMove(null);
     setRevealedLogCount(0);
+    setVisualSlotState({});
+    setVisualAliveP1(null);
     setPlaybackFx(null);
 
     const ctrl = new ShowdownBattleController(
@@ -283,24 +291,24 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const nextEntry = snapshot.log[revealedLogCount];
     const meta = nextEntry.meta;
 
-    // Pokémon XD-style pacing: announce + dance + elemental burst -> individual impacts (including spread & friendly fire) -> effectiveness
+    // Pokémon XD-style readable pacing: announce + dance + elemental burst -> impact + dynamic HP bar drain -> effectiveness
     const baseDelay =
       nextEntry.kind === 'move'
-        ? 1120
+        ? 1600
         : nextEntry.kind === 'damage'
-          ? 820
+          ? 1350
           : nextEntry.kind === 'effective'
-            ? 680
+            ? 1050
             : nextEntry.kind === 'faint' || nextEntry.kind === 'switch'
-              ? 840
-              : nextEntry.kind === 'boost' || nextEntry.kind === 'status' || nextEntry.kind === 'ability'
-                ? 620
+              ? 1350
+              : nextEntry.kind === 'boost' || nextEntry.kind === 'status' || nextEntry.kind === 'ability' || nextEntry.kind === 'item'
+                ? 950
                 : nextEntry.kind === 'turn'
-                  ? 420
-                  : 240;
-    const delayMs = Math.max(90, Math.round(baseDelay * speedMult));
+                  ? 700
+                  : 380;
+    const delayMs = Math.max(120, Math.round(baseDelay * speedMult));
 
-    // Trigger Pokémon XD-style visual FX for this exact log step
+    // Trigger Pokémon XD-style visual FX & step-by-step HP/faint updates (zero spoilers!)
     if (nextEntry.kind === 'move') {
       const m = /^(.+?)\s+usó\s+(.+?)!?$/i.exec(nextEntry.text.trim());
       const actorName = meta?.actorName || (m ? m[1].trim() : '');
@@ -321,6 +329,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     } else if (nextEntry.kind === 'damage') {
       const actorMatch = /^(.+?)\s+(perdió|recuperó)/i.exec(nextEntry.text.trim());
       const isHeal = Boolean(meta?.isHeal || /recuperó|curó/i.test(nextEntry.text));
+      if (meta?.side && meta.slot !== undefined && meta.hpPctAfter !== undefined) {
+        const slotKey = `${meta.side}:${meta.slot}`;
+        setVisualSlotState((prev) => ({
+          ...prev,
+          [slotKey]: {
+            hpPercent: meta.hpPctAfter!,
+            fainted: prev[slotKey]?.fainted ?? false,
+          },
+        }));
+      }
       setPlaybackFx({
         id: nextEntry.id,
         side: meta?.side,
@@ -354,6 +372,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       });
     } else if (nextEntry.kind === 'faint') {
       const actorMatch = /^¡?(.+?)\s+se debilitó/i.exec(nextEntry.text.trim());
+      if (meta?.side && meta.slot !== undefined) {
+        const slotKey = `${meta.side}:${meta.slot}`;
+        setVisualSlotState((prev) => ({
+          ...prev,
+          [slotKey]: { hpPercent: 0, fainted: true },
+        }));
+        if (meta.side === 'p1') {
+          setVisualAliveP1((prev) => (prev !== null ? Math.max(0, prev - 1) : prev));
+        }
+      }
       setPlaybackFx({
         id: nextEntry.id,
         side: meta?.side,
@@ -379,6 +407,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     return () => window.clearTimeout(timer);
   }, [snapshot, revealedLogCount, gameSettings.battleAnimSpeed]);
+
+  // Sync visualSlotState & visualAliveP1 to live snapshot ONLY when playback has caught up (idle / turn 0 / after Skip Animation)
+  useEffect(() => {
+    if (!snapshot || isAnimatingTurn) return;
+    const synced: Record<string, { hpPercent: number; fainted: boolean }> = {};
+    snapshot.p1.active.forEach((m, idx) => {
+      if (m) synced[`p1:${idx}`] = { hpPercent: m.hpPercent, fainted: m.fainted };
+    });
+    snapshot.p2.active.forEach((m, idx) => {
+      if (m) synced[`p2:${idx}`] = { hpPercent: m.hpPercent, fainted: m.fainted };
+    });
+    setVisualSlotState(synced);
+    setVisualAliveP1(snapshot.p1.party.filter((p) => !p.fainted).length);
+  }, [snapshot, isAnimatingTurn]);
 
   // Clear floating playback FX banner shortly after playback catches up
   useEffect(() => {
@@ -516,6 +558,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setWantZMove(false);
     setPendingTargetMove(null);
     setRevealedLogCount(0);
+    setVisualSlotState({});
+    setVisualAliveP1(null);
     setPlaybackFx(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestKey]);
@@ -816,7 +860,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const canZMoveNow =
     Boolean(currentSlot?.canZMove?.some((z) => z !== null)) &&
     !zMoveQueuedInTurn;
-  const aliveP1 = visibleP1Party.filter((p) => !p.fainted).length;
+  const liveAliveP1 = visibleP1Party.filter((p) => !p.fainted).length;
+  const aliveP1 = isAnimatingTurn
+    ? (visualAliveP1 ?? visibleP1Party.length)
+    : liveAliveP1;
   const aliveP2 = Math.max(0, snapshot.totalP2 - snapshot.koCountP2);
   const activeTrainerName =
     activeSide === 'p2' ? config.rivalName : config.playerName;
@@ -869,6 +916,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       ((isHit && playbackFx?.fxKind === 'damage' && (playbackFx.deltaPct ?? 0) > 0) ||
         (isHealedFx && (playbackFx?.deltaPct ?? 0) > 0));
 
+    const slotVisual = isAnimatingTurn
+      ? (visualSlotState[`${side}:${slotIdx}`] ?? { hpPercent: 100, fainted: false })
+      : undefined;
+    const displayHpPct = slotVisual ? slotVisual.hpPercent : mon.hpPercent;
+    const displayFainted = slotVisual ? slotVisual.fainted : mon.fainted;
+
     return (
       <PokemonTooltip
         mon={mon}
@@ -878,7 +931,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         <div
           tabIndex={0}
           className={`group relative flex flex-col items-center rounded-xl px-1 outline-none transition-all duration-300 focus-visible:ring-2 focus-visible:ring-amber-400/70 cursor-help ${
-            mon.fainted ? 'opacity-25 grayscale' : 'opacity-100'
+            displayFainted ? 'opacity-25 grayscale' : 'opacity-100'
           }`}
         >
           {activeCallout && (
@@ -970,7 +1023,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               <Crown className="h-2.5 w-2.5 text-amber-400" />
             )}
             <span className="font-mono-code font-bold text-slate-300">
-              {mon.hpPercent}%
+              {displayHpPct}%
             </span>
           </div>
 
@@ -1024,6 +1077,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (!mon || (side === 'p1' && isEmptyPlayerSlot(idx))) return null;
     const statusBadge = mon.status ? STATUS_BADGE_STYLES[mon.status] : null;
     const boosts = Object.entries(mon.boosts).filter(([, v]) => v !== 0);
+    const plateVisual = isAnimatingTurn
+      ? (visualSlotState[`${side}:${idx}`] ?? { hpPercent: 100, fainted: false })
+      : undefined;
+    const plateFainted = plateVisual ? plateVisual.fainted : mon.fainted;
 
     return (
       <PokemonTooltip
@@ -1035,7 +1092,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         <div
           tabIndex={0}
           className={`flex min-w-0 flex-1 flex-col rounded-xl border bg-slate-950/92 px-2.5 py-1.5 backdrop-blur-md transition hover:border-amber-400/75 cursor-help ${
-            mon.fainted
+            plateFainted
               ? 'border-slate-800 opacity-40 grayscale'
               : mon.isShadow
                 ? 'border-fuchsia-400/80 shadow-md shadow-fuchsia-600/25'
@@ -1097,15 +1154,30 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           </div>
 
           <div className="mt-1 flex items-center gap-1.5">
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800 ring-1 ring-white/10">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${hpBarColor(mon.hpPercent)}`}
-                style={{ width: `${mon.hpPercent}%` }}
-              />
-            </div>
-            <span className="font-mono-code shrink-0 text-[10px] font-bold text-slate-100">
-              {side === 'p1' ? `${mon.hp}/${mon.maxhp}` : `${mon.hpPercent}%`}
-            </span>
+            {(() => {
+              const plateVisual = isAnimatingTurn
+                ? (visualSlotState[`${side}:${idx}`] ?? { hpPercent: 100, fainted: false })
+                : undefined;
+              const plateHpPct = plateVisual ? plateVisual.hpPercent : mon.hpPercent;
+              const plateHpNum = plateVisual
+                ? Math.round((plateHpPct / 100) * mon.maxhp)
+                : mon.hp;
+              return (
+                <>
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800 ring-1 ring-white/10">
+                    <div
+                      className={`h-full rounded-full transition-all duration-700 ease-out ${hpBarColor(plateHpPct)}`}
+                      style={{ width: `${plateHpPct}%` }}
+                    />
+                  </div>
+                  <span className="font-mono-code shrink-0 text-[10px] font-bold text-slate-100">
+                    {side === 'p1' && (!plateVisual || !mon.fainted)
+                      ? `${plateHpNum}/${mon.maxhp}`
+                      : `${plateHpPct}%`}
+                  </span>
+                </>
+              );
+            })()}
           </div>
         </div>
       </PokemonTooltip>
@@ -1986,7 +2058,75 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
               {/* 3. ALWAYS-VISIBLE PLAYER ACTION DECK */}
               <div className="shrink-0 rounded-2xl border border-slate-800 bg-slate-950/95 p-2.5 shadow-xl">
-                {snapshot.status === 'ended' ? (
+                {isAnimatingTurn ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/35 bg-slate-900/90 px-4 py-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-sm">
+                        {playbackFx?.fxKind === 'heal'
+                          ? '💚'
+                          : playbackFx?.fxKind === 'damage'
+                            ? '💥'
+                            : playbackFx?.fxKind === 'boost'
+                              ? '⬆️'
+                              : playbackFx?.fxKind === 'faint'
+                                ? '💀'
+                                : '⚡'}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {playbackFx?.moveType && (
+                            <span
+                              className={`rounded border px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${getTypeBadgeClass(
+                                playbackFx.moveType
+                              )}`}
+                            >
+                              {playbackFx.moveType}
+                            </span>
+                          )}
+                          {playbackFx?.isSpread && (
+                            <span className="rounded border border-cyan-400/50 bg-cyan-500/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-cyan-200">
+                              🌊 Área
+                            </span>
+                          )}
+                          {playbackFx?.isFriendlyFire && (
+                            <span className="rounded border border-orange-400/60 bg-orange-500/25 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-orange-100">
+                              ⚠️ Fuego Amigo
+                            </span>
+                          )}
+                          <p className="truncate text-xs font-extrabold text-white">
+                            {playbackFx?.bannerText || 'Ejecutando turno...'}
+                          </p>
+                        </div>
+                        <p className="text-[10px] text-slate-400">
+                          Turno paso a paso · {gameSettings.battleAnimSpeed === 'cinematic' ? 'Modo XD' : gameSettings.battleAnimSpeed === 'normal' ? 'Normal' : 'Rápido'} ({revealedLogCount}/{totalLogLen})
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={cycleBattleSpeed}
+                        className="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[10.5px] font-bold text-slate-200 hover:border-amber-400/50 cursor-pointer"
+                      >
+                        {gameSettings.battleAnimSpeed === 'cinematic'
+                          ? '🎬 XD'
+                          : gameSettings.battleAnimSpeed === 'normal'
+                            ? '▶ 1×'
+                            : '⚡ 2×'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRevealedLogCount(totalLogLen);
+                          setPlaybackFx(null);
+                        }}
+                        className="rounded-xl border border-amber-400/60 bg-amber-500/20 px-3 py-1.5 text-[11px] font-extrabold text-amber-100 transition hover:bg-amber-500/35 cursor-pointer"
+                      >
+                        Skip Animation ⏭
+                      </button>
+                    </div>
+                  </div>
+                ) : snapshot.status === 'ended' ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 py-1">
                     <div className="flex items-center gap-3">
                       <div
@@ -2085,74 +2225,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       <Users className="h-4 w-4" />
                       Mostrar Mano de {activeTrainerName}
                     </button>
-                  </div>
-                ) : isAnimatingTurn ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/35 bg-slate-900/90 px-4 py-3">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-sm">
-                        {playbackFx?.fxKind === 'heal'
-                          ? '💚'
-                          : playbackFx?.fxKind === 'damage'
-                            ? '💥'
-                            : playbackFx?.fxKind === 'boost'
-                              ? '⬆️'
-                              : playbackFx?.fxKind === 'faint'
-                                ? '💀'
-                                : '⚡'}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {playbackFx?.moveType && (
-                            <span
-                              className={`rounded border px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${getTypeBadgeClass(
-                                playbackFx.moveType
-                              )}`}
-                            >
-                              {playbackFx.moveType}
-                            </span>
-                          )}
-                          {playbackFx?.isSpread && (
-                            <span className="rounded border border-cyan-400/50 bg-cyan-500/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-cyan-200">
-                              🌊 Área
-                            </span>
-                          )}
-                          {playbackFx?.isFriendlyFire && (
-                            <span className="rounded border border-orange-400/60 bg-orange-500/25 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-orange-100">
-                              ⚠️ Fuego Amigo
-                            </span>
-                          )}
-                          <p className="truncate text-xs font-extrabold text-white">
-                            {playbackFx?.bannerText || 'Ejecutando turno...'}
-                          </p>
-                        </div>
-                        <p className="text-[10px] text-slate-400">
-                          Turno paso a paso · {gameSettings.battleAnimSpeed === 'cinematic' ? 'Modo XD' : gameSettings.battleAnimSpeed === 'normal' ? 'Normal' : 'Rápido'} ({revealedLogCount}/{totalLogLen})
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={cycleBattleSpeed}
-                        className="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[10.5px] font-bold text-slate-200 hover:border-amber-400/50 cursor-pointer"
-                      >
-                        {gameSettings.battleAnimSpeed === 'cinematic'
-                          ? '🎬 XD'
-                          : gameSettings.battleAnimSpeed === 'normal'
-                            ? '▶ 1×'
-                            : '⚡ 2×'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRevealedLogCount(totalLogLen);
-                          setPlaybackFx(null);
-                        }}
-                        className="rounded-xl border border-amber-400/60 bg-amber-500/20 px-3 py-1.5 text-[11px] font-extrabold text-amber-100 transition hover:bg-amber-500/35 cursor-pointer"
-                      >
-                        Skip Animation ⏭
-                      </button>
-                    </div>
                   </div>
                 ) : pendingTargetMove ? (
                   <div>

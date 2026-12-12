@@ -3,6 +3,13 @@ import type { AISettings, BattleFormat, PlayerSaveProfile } from '../types/game'
 import { callStructuredLLM, isLiveLLMConfigured } from './aiProvider';
 import { buildShowdownPaste, type ShowdownSetBlock } from './teamBuilderTree';
 import { isRestrictedOrOutOfContextLegendary } from './garyCounterTeambuilder';
+import {
+  BANNED_GIMMICK_MOVES,
+  COMPETITIVE_STAPLE_MOVES,
+  getSmogonSetSync,
+  preloadSmogonSets,
+  smogonSetToShowdownBlock,
+} from './smogonSetsService';
 
 export interface PlayerRandomTeamResult {
   showdownPaste: string;
@@ -52,7 +59,8 @@ function shuffleArray<T>(items: T[]): T[] {
 function pickLegalMovesForSpecies(
   speciesName: string,
   preferPhysical: boolean,
-  isDoubles: boolean
+  isDoubles: boolean,
+  allowStatus = true
 ): string[] {
   const sp = Dex.species.get(speciesName);
   const spTypes = new Set(sp.types);
@@ -74,8 +82,9 @@ function pickLegalMovesForSpecies(
 
   for (const mid of rawMoveIds) {
     const mv = Dex.moves.get(mid);
-    if (!mv.exists || mv.isNonstandard === 'Past' && mv.isMax) continue;
+    if (!mv.exists || (mv.isNonstandard === 'Past' && mv.isMax)) continue;
     if (mv.isZ || mv.isMax) continue;
+    if (BANNED_GIMMICK_MOVES.has(mv.id)) continue;
     if (mv.category === 'Status') {
       if (
         ['protect', 'detect', 'spikyshield', 'kingsshield', 'banefulbunker', 'tailwind', 'trickroom', 'helpinghand', 'willowisp', 'thunderwave', 'taunt', 'encore', 'recover', 'roost', 'slackoff', 'swordsdance', 'nastyplot', 'calmmind', 'dragondance', 'partingshot', 'fakeout'].includes(
@@ -97,24 +106,18 @@ function pickLegalMovesForSpecies(
       continue;
     }
 
-    if (mv.basePower < 40) continue;
+    if (mv.basePower < 45) continue;
     // Skip two-turn charge / recoil-selfdestruct traps
-    if (
-      mv.flags?.charge ||
-      mv.selfdestruct ||
-      mv.id === 'hyperbeam' ||
-      mv.id === 'gigaimpact' ||
-      mv.id === 'frenzyplant' ||
-      mv.id === 'blastburn' ||
-      mv.id === 'hydrocannon'
-    ) {
+    if (mv.flags?.charge || mv.flags?.recharge || mv.selfdestruct) {
       continue;
     }
     const accFactor = mv.accuracy === true ? 1 : mv.accuracy / 100;
-    const catMatch = mv.category === desiredCat ? 1.25 : 0.55;
+    const catMatch = mv.category === desiredCat ? 1.25 : 0.45;
+    const stapleBonus = COMPETITIVE_STAPLE_MOVES.has(mv.id) ? 45 : 0;
     const spreadBonus =
-      isDoubles && (mv.target === 'allAdjacentFoes' || mv.target === 'allAdjacent') ? 1.1 : 1;
-    const score = mv.basePower * accFactor * catMatch * spreadBonus + Math.random() * 12;
+      isDoubles && (mv.target === 'allAdjacentFoes' || mv.target === 'allAdjacent') ? 1.12 : 1;
+    const score =
+      mv.basePower * accFactor * catMatch * spreadBonus + stapleBonus + Math.random() * 10;
 
     if (spTypes.has(mv.type)) {
       stabAttacks.push({ name: mv.name, score });
@@ -148,12 +151,12 @@ function pickLegalMovesForSpecies(
 
   // 1-2 Coverage attacks
   for (const c of coverageAttacks) {
-    if (chosen.length >= (isDoubles ? 3 : 4)) break;
+    if (chosen.length >= (isDoubles && allowStatus ? 3 : 4)) break;
     addUnique(c.name);
   }
 
-  // 1 Support / Protect
-  if (supportMoves[0] && chosen.length < 4) {
+  // 1 Support / Protect (only when not Choice-locked!)
+  if (allowStatus && supportMoves[0] && chosen.length < 4) {
     addUnique(supportMoves[0].name);
   }
 
@@ -174,7 +177,13 @@ function pickLegalMovesForSpecies(
 function buildCompetitiveSetForSpecies(
   speciesName: string,
   isDoubles: boolean
-): ShowdownSetBlock {
+): { block: ShowdownSetBlock; fromSmogon: boolean } {
+  // Priority #1: Official Smogon competitive set (first recommended Smogon analysis!)
+  const smogon = getSmogonSetSync(speciesName, isDoubles);
+  if (smogon) {
+    return { block: smogonSetToShowdownBlock(smogon), fromSmogon: true };
+  }
+
   const sp = Dex.species.get(speciesName);
   const bs = sp.baseStats;
   const preferPhysical = bs.atk >= bs.spa;
@@ -212,18 +221,22 @@ function buildCompetitiveSetForSpecies(
         ? '4 HP / 252 SpA / 252 Spe'
         : '252 HP / 252 SpA / 4 SpD';
 
-  const moves = pickLegalMovesForSpecies(sp.name, preferPhysical, isDoubles);
+  const isChoiceLocked = item === 'Choice Band' || item === 'Choice Specs';
+  const moves = pickLegalMovesForSpecies(sp.name, preferPhysical, isDoubles, !isChoiceLocked);
 
   return {
-    species: sp.name,
-    item,
-    ability,
-    level: 100,
-    teraType: sp.types[0] || 'Normal',
-    evs,
-    ivs: preferPhysical ? undefined : '0 Atk',
-    nature,
-    moves,
+    fromSmogon: false,
+    block: {
+      species: sp.name,
+      item,
+      ability,
+      level: 100,
+      teraType: sp.types[0] || 'Normal',
+      evs,
+      ivs: preferPhysical ? undefined : '0 Atk',
+      nature,
+      moves,
+    },
   };
 }
 
@@ -319,7 +332,9 @@ export function buildLocalRandomPlayerTeam(opts: {
     if (!picked.includes(name)) picked.push(name);
   }
 
-  const blocks = picked.map((s) => buildCompetitiveSetForSpecies(s, isDoubles));
+  const built = picked.map((s) => buildCompetitiveSetForSpecies(s, isDoubles));
+  const blocks = built.map((b) => b.block);
+  const smogonCount = built.filter((b) => b.fromSmogon).length;
   const totalBst = picked.reduce((acc, s) => acc + (Dex.species.get(s).bst || 0), 0);
 
   return {
@@ -327,7 +342,10 @@ export function buildLocalRandomPlayerTeam(opts: {
     usedLiveLLM: false,
     speciesNames: picked,
     totalBst,
-    strategyNote: `Escuadrón aleatorio local (${picked.length}/6 · ${totalBst} BST) armado desde tu pool de ${pool.length} especies disponibles.`,
+    strategyNote:
+      smogonCount > 0
+        ? `Escuadrón competitivo (${smogonCount}/6 sets reales de Smogon · ${totalBst} BST) desde tu pool de ${pool.length} especies.`
+        : `Escuadrón competitivo local (${picked.length}/6 · ${totalBst} BST) armado desde tu pool de ${pool.length} especies.`,
   };
 }
 
@@ -351,6 +369,9 @@ export async function generateRandomPlayerTeam(opts: {
   aiSettings?: AISettings;
   preferLLM?: boolean;
 }): Promise<PlayerRandomTeamResult> {
+  // Ensure official Smogon Gen 9 + Doubles OU sets are loaded before building!
+  await preloadSmogonSets();
+
   const local = buildLocalRandomPlayerTeam({
     profile: opts.profile,
     battleFormat: opts.battleFormat,
@@ -369,12 +390,13 @@ export async function generateRandomPlayerTeam(opts: {
 
   try {
     const prompt = [
-      `Build a fun, synergistic 6-Pokemon competitive team for format ${opts.formatId} (${opts.battleFormat}).`,
+      `Build a viable, Smogon-standard 6-Pokemon competitive team for format ${opts.formatId} (${opts.battleFormat}).`,
       `YOU MUST PICK ALL 6 POKEMON STRICTLY FROM THIS AVAILABLE POOL:\n${samplePool.join(', ')}`,
       'Rules:',
       '1. Output standard Pokemon Showdown Teambuilder Paste (Level 100, legal items, legal abilities, legal 4 moves, EVs, Nature).',
-      '2. No duplicate species, no invented moves/items.',
-      '3. Include a 1-sentence Spanish strategyNote explaining the team synergy.',
+      '2. Use ONLY genuinely viable Smogon/VGC competitive movesets. STRICTLY FORBIDDEN gimmick/situational moves: Last Resort, Steel Roller, Focus Punch, Dream Eater, Belch, Synchronoise, Hyper Beam, Giga Impact, Explosion, Self-Destruct, Fly, Dig, Dive, Bounce, Snore, Sleep Talk, Fling, Natural Gift.',
+      '3. No duplicate species, no invented moves/items.',
+      '4. Include a 1-sentence Spanish strategyNote explaining the team synergy.',
     ].join('\n\n');
 
     const res = await callStructuredLLM<{
@@ -383,15 +405,20 @@ export async function generateRandomPlayerTeam(opts: {
     }>({
       settings: opts.aiSettings,
       systemInstruction:
-        'You are a creative Pokemon Showdown teambuilder. Output valid JSON with showdownPaste (6 legal Pokemon sets from the provided pool) and strategyNote (short Spanish explanation).',
+        'You are a top Smogon & VGC competitive Pokemon teambuilder. Output valid JSON with showdownPaste (6 legal, standard Smogon-viable Pokemon sets from the provided pool) and strategyNote (short Spanish explanation). Never use gimmick moves like Last Resort, Steel Roller, or Focus Punch.',
       userPrompt: prompt,
       jsonSchema: PLAYER_RANDOM_SCHEMA,
-      temperature: 0.75,
+      temperature: 0.55,
       timeoutMs: 14000,
     });
 
     const imported = Teams.import((res.data.showdownPaste ?? '').trim());
     if (!imported || imported.length !== 6) return local;
+
+    const hasBannedGimmick = imported.some((m) =>
+      (m.moves ?? []).some((mv) => BANNED_GIMMICK_MOVES.has(toID(mv)))
+    );
+    if (hasBannedGimmick) return local;
 
     const allInPool = imported.every((m) => {
       const sp = Dex.species.get(m.species);

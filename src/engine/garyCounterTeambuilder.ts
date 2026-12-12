@@ -7,6 +7,7 @@ import type {
 } from '../types/game';
 import { callStructuredLLM, isLiveLLMConfigured } from './aiProvider';
 import { buildShowdownPaste, type ShowdownSetBlock } from './teamBuilderTree';
+import { BANNED_GIMMICK_MOVES } from './smogonSetsService';
 
 /** True for ANY battle against Mr. Tutorial / El Pelirrojo (exclusive 0% enemy scouting!). */
 export function isTutorialRivalBattle(config: Pick<ResolvedBattleConfig, 'rivalCharId'>): boolean {
@@ -84,6 +85,10 @@ export function validateGaryCounterTeamRules(
     }
     if (!opts.allowLegendaries && isRestrictedOrOutOfContextLegendary(sp.name)) {
       return { ok: false, reason: `Out-of-context Legendary/Mythical/UB/Paradox not allowed: ${sp.name}`, totalBst: 0 };
+    }
+    const gimmickMove = (mon.moves ?? []).find((mv) => BANNED_GIMMICK_MOVES.has(toID(mv)));
+    if (gimmickMove) {
+      return { ok: false, reason: `Situational/gimmick move not allowed: ${gimmickMove} on ${sp.name}`, totalBst: 0 };
     }
     seenExactIds.add(exactId);
     resolvedSpecs.push(sp);
@@ -569,7 +574,7 @@ export async function generateGaryCounterTeam(opts: {
         `STRICT MAX TOTAL BST FOR YOUR 6 POKEMON: ${offline.bstCeiling} (player BST is ${offline.playerTotalBst}).`,
         `Detected player weaknesses: ${offline.targetedWeaknesses.join(', ') || 'balanced'}.`,
         'STRICT ANTI-HALLUCINATION RULES:',
-        '1. Output EXACTLY 6 legal Pokemon sets in standard Pokemon Showdown Teambuilder Paste format (Level 100, legal abilities, legal items, legal 4 moves).',
+        '1. Output EXACTLY 6 legal Smogon/VGC-viable Pokemon sets in standard Pokemon Showdown Teambuilder Paste format (Level 100, legal abilities, legal items, legal 4 competitive moves — NEVER use gimmick/situational moves like Last Resort, Steel Roller, Focus Punch, Dream Eater, Belch, Hyper Beam, Explosion, Fly, Dig).',
         '2. NO duplicate Pokemon, and NO pre-evolution + evolution from the same chain (branched evolutions like Vaporeon+Umbreon or Glalie+Froslass and distinct regional forms like Persian+Persian-Alola ARE allowed).',
         allowLegendaries
           ? '3. Legendaries/Paradox are allowed (max 1-2) within the BST ceiling.'

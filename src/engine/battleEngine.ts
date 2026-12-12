@@ -3175,7 +3175,12 @@ export class ShowdownBattleController {
           this.state.faintLog = [...(this.state.faintLog ?? []), fatalEntry];
           this.emitNpcDialogue('onPlayerFaint', 'Baja aliada');
         }
-        this.pushLog('faint', `¡${name} se debilitó!`);
+        this.pushLog('faint', `¡${name} se debilitó!`, {
+          side,
+          slot: slotIndex,
+          actorName: name,
+          hpPctAfter: 0,
+        });
         break;
       }
 

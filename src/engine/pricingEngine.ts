@@ -1,4 +1,9 @@
 import { Dex } from '@pkmn/sim';
+import {
+  BANNED_GIMMICK_MOVES,
+  COMPETITIVE_STAPLE_MOVES,
+  getSmogonSetSync,
+} from './smogonSetsService';
 import type { WorldBlocId } from '../data/worldGeopolitics';
 import type {
   BattleDifficultyMode,
@@ -983,6 +988,19 @@ export function buildSmartDefaultMemberForSpecies(
       shiny: false,
     };
   }
+  // Prefer official #1 Smogon competitive set when loaded (so newly recruited/bought Pokémon have viable movesets by default!)
+  const smogon = getSmogonSetSync(speciesName, true);
+  if (smogon && smogon.moves.length >= 2) {
+    return {
+      species: smogon.species,
+      item: '',
+      ability: smogon.ability,
+      nature: smogon.nature,
+      teraType: smogon.teraType,
+      moves: [...smogon.moves],
+      shiny: false,
+    };
+  }
   if (catalogFallback) {
     return {
       species: catalogFallback.species,
@@ -1025,17 +1043,22 @@ export function buildSmartDefaultMemberForSpecies(
   const pickedIds = new Set<string>();
 
   const preferredCategory = isPhysical ? 'Physical' : 'Special';
-  // 1) Pick strongest legal STAB attacks matching offensive bias
+  // 1) Pick strongest legal STAB attacks matching offensive bias (strictly excluding gimmick/situational moves!)
   const stabAttacks = learnset
     .filter(
       (m) =>
+        !BANNED_GIMMICK_MOVES.has(m.id) &&
         m.category === preferredCategory &&
         types.includes(m.type) &&
         m.basePower >= 60 &&
         m.basePower <= 130 &&
         (m.accuracy === true || m.accuracy >= 80)
     )
-    .sort((a, b) => b.basePower - a.basePower);
+    .sort((a, b) => {
+      const sa = a.basePower + (COMPETITIVE_STAPLE_MOVES.has(a.id) ? 35 : 0);
+      const sb = b.basePower + (COMPETITIVE_STAPLE_MOVES.has(b.id) ? 35 : 0);
+      return sb - sa;
+    });
   for (const mv of stabAttacks) {
     if (picked.length >= 2) break;
     if (!pickedIds.has(mv.id)) {

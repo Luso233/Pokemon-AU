@@ -29,6 +29,7 @@ import {
 import prologueArchivistInk from './stories/prologue_archivist.ink?raw';
 import { loadAISettings, saveAISettings } from './engine/aiProvider';
 import { audioManager } from './engine/audioManager';
+import { preloadSmogonSets } from './engine/smogonSetsService';
 import { InkVNRunner } from './engine/inkRunner';
 import {
   loadCloudProfile,
@@ -157,6 +158,11 @@ export default function App() {
   const handleUpdateGameSettings = useCallback((next: GameSettings) => {
     setGameSettings(next);
     saveGameSettings(next);
+  }, []);
+
+  // Preload official Smogon Gen 9 + Doubles OU sets in background so newly recruited Pokémon & randomizer use real competitive sets!
+  useEffect(() => {
+    void preloadSmogonSets();
   }, []);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [firebaseConfigEpoch, setFirebaseConfigEpoch] = useState(0);
