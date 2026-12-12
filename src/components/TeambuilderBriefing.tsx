@@ -18,6 +18,7 @@ import {
   Flame,
   Heart,
   HelpCircle,
+  Loader2,
   ShieldAlert,
   ShoppingBag,
   Swords,
@@ -42,6 +43,11 @@ import {
   getSpeciesKey,
 } from '../engine/learnsetService';
 import { applyBabyOrDevNatDexFallback } from '../engine/formatFallback';
+import {
+  generateGaryCounterTeam,
+  isTutorialRivalBattle,
+  shouldCompileDynamicGaryCounter,
+} from '../engine/garyCounterTeambuilder';
 import { resolveProtagonistCharId } from '../engine/playerProfile';
 import { getRivalName } from '../engine/rivalName';
 import {
@@ -51,6 +57,7 @@ import {
 } from '../engine/playerProfile';
 import { getImperialBstLicense } from '../engine/pricingEngine';
 import type {
+  AISettings,
   BattleDifficultyMode,
   ChapterTeamMode,
   ChapterTeamPolicy,
@@ -72,6 +79,7 @@ import { RivalPortraitTooltip } from './RivalPortraitTooltip';
 interface TeambuilderBriefingProps {
   config: ResolvedBattleConfig;
   profile: PlayerSaveProfile;
+  aiSettings?: AISettings;
   teamEditPolicy?: ChapterTeamPolicy;
   teamMode?: ChapterTeamMode;
   onReplayVN: () => void;
@@ -176,6 +184,7 @@ interface TeambuilderBriefingProps {
 export const TeambuilderBriefing: React.FC<TeambuilderBriefingProps> = ({
   config,
   profile,
+  aiSettings,
   teamEditPolicy,
   teamMode,
   onReplayVN,
@@ -238,6 +247,9 @@ export const TeambuilderBriefing: React.FC<TeambuilderBriefingProps> = ({
   );
   const [showQuickPasteBox, setShowQuickPasteBox] = useState(false);
   const [quickPasteDraft, setQuickPasteDraft] = useState('');
+  const [isCompilingCounter, setIsCompilingCounter] = useState(false);
+  const isTutorialRival = isTutorialRivalBattle(config);
+  const isDynamicGaryCounter = shouldCompileDynamicGaryCounter(config);
 
   // Keep embedded PC Box view synced whenever Dev Lab spawn / Showdown import enables custom team!
   useEffect(() => {
@@ -398,9 +410,12 @@ export const TeambuilderBriefing: React.FC<TeambuilderBriefingProps> = ({
     parsedRival.length > 0 &&
     !isCustomTeamBlockedByBstCap;
   const intel = config.rivalIntel;
-  const visibleCount = config.openTeamsheet
-    ? parsedRival.length
-    : Math.min(intel.visibleSpeciesCount, parsedRival.length);
+  // Exclusive Mr. Tutorial trait: enemy scouting is ALWAYS 0/6 regardless of difficulty!
+  const visibleCount = isTutorialRival
+    ? 0
+    : config.openTeamsheet
+      ? parsedRival.length
+      : Math.min(intel.visibleSpeciesCount, parsedRival.length);
   const hiddenCount = Math.max(0, parsedRival.length - visibleCount);
 
   const handleToggleSlotShiny = (idx: number) => {
@@ -421,14 +436,62 @@ export const TeambuilderBriefing: React.FC<TeambuilderBriefingProps> = ({
     });
   };
 
-  const launchWithPaste = (playerPasteToUse: string) => {
+  const launchWithPaste = async (playerPasteToUse: string) => {
+    let resolvedRivalPaste =
+      showRivalDebugPaste && rivalPaste !== config.rivalShowdownPaste
+        ? rivalPaste
+        : config.rivalShowdownPaste;
+    let extraTraces = config.traces;
+
+    // Mr. Tutorial (2nd+ encounters): dynamically compile a Showdown counter-team via LLM (or local engine)
+    // directly from the player's current Showdown paste when pressing Compile/Launch!
+    if (
+      isDynamicGaryCounter &&
+      !(showRivalDebugPaste && rivalPaste !== config.rivalShowdownPaste)
+    ) {
+      setIsCompilingCounter(true);
+      try {
+        const counter = await generateGaryCounterTeam({
+          playerPaste: playerPasteToUse,
+          formatId: config.formatId,
+          battleFormat: config.format,
+          difficulty: difficultyMode,
+          rivalName: getRivalName(profile),
+          aiSettings,
+          allowLegendaries: config.chapterId === 'romance-assassin-r3',
+        });
+        resolvedRivalPaste = counter.rivalShowdownPaste;
+        extraTraces = [
+          ...config.traces,
+          {
+            id: 'gary-dynamic-counter',
+            category: 'rival-team',
+            choiceLabel: counter.usedLiveLLM
+              ? `Counter-Team LLM compilado (${counter.generatedTotalBst}/${counter.bstCeiling} BST)`
+              : `Counter-Team táctico compilado (${counter.generatedTotalBst}/${counter.bstCeiling} BST)`,
+            flagKey: 'gary_counter',
+            flagValue: counter.usedLiveLLM ? 'llm' : 'offline',
+            effectTitle: counter.scoutingQuote,
+            effectDetail: `Debilidades detectadas: ${counter.targetedWeaknesses.join(', ') || 'balanceado'}.`,
+          },
+        ];
+      } finally {
+        setIsCompilingCounter(false);
+      }
+    }
+
     const baseWithPlayer: ResolvedBattleConfig = {
       ...config,
       playerShowdownPaste: playerPasteToUse,
-      rivalShowdownPaste:
-        showRivalDebugPaste && rivalPaste !== config.rivalShowdownPaste
-          ? rivalPaste
-          : config.rivalShowdownPaste,
+      rivalShowdownPaste: resolvedRivalPaste,
+      traces: extraTraces,
+      rivalIntel: isTutorialRival
+        ? {
+            ...config.rivalIntel,
+            visibleSpeciesCount: 0,
+            intelLabel: 'INTEL BLOQUEADA · Counter-Team Sorpresa',
+          }
+        : config.rivalIntel,
     };
     // ONLY in Baby Mode or Dev Mode: if the player's paste fails strict format validation
     // (e.g. Eternatus-Eternamax or Mega-Rayquaza on Monotype / VGC / 1v1 / Gen 1 / Triples),
@@ -450,8 +513,8 @@ export const TeambuilderBriefing: React.FC<TeambuilderBriefingProps> = ({
   };
 
   const handleStart = () => {
-    if (!isValid) return;
-    launchWithPaste(effectivePlayerPaste);
+    if (!isValid || isCompilingCounter) return;
+    void launchWithPaste(effectivePlayerPaste);
   };
 
   const applyShowdownPasteOnSpot = (rawText: string, launchNow: boolean) => {
@@ -1248,11 +1311,24 @@ export const TeambuilderBriefing: React.FC<TeambuilderBriefingProps> = ({
                   </span>
                   <span className="inline-flex items-center gap-1 text-rose-300">
                     <EyeOff className="h-3 w-3" />
-                    {config.openTeamsheet
-                      ? 'Open Teamsheet'
-                      : `${visibleCount}/${parsedRival.length}`}
+                    {isTutorialRival
+                      ? '0/6 · Sorpresa'
+                      : config.openTeamsheet
+                        ? 'Open Teamsheet'
+                        : `${visibleCount}/${parsedRival.length}`}
                   </span>
                 </div>
+
+                {isTutorialRival && (
+                  <div className="mb-2 rounded-xl border border-rose-500/35 bg-rose-950/35 px-3 py-2 text-[11px] text-rose-200">
+                    <span className="font-bold text-rose-100">
+                      🕵️ Inteligencia Bloqueada:
+                    </span>{' '}
+                    {isDynamicGaryCounter
+                      ? 'El equipo rival se compila al vuelo contra tu escuadrón actual al presionar el botón de combate (BST relativo al tuyo).'
+                      : 'Sin avistamiento disponible: sus Pokémon permanecen ocultos hasta entrar al campo.'}
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-2">
                   {parsedRival.slice(0, visibleCount).map((set, i) => {
@@ -1382,12 +1458,23 @@ export const TeambuilderBriefing: React.FC<TeambuilderBriefingProps> = ({
           </div>
 
           <button
-            disabled={!isValid}
+            disabled={!isValid || isCompilingCounter}
             onClick={handleStart}
             className="inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 px-7 py-3.5 text-sm font-extrabold text-slate-950 shadow-xl shadow-amber-500/25 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98] cursor-pointer"
           >
-            <Swords className="h-4 w-4" />
-            Entrar al Combate
+            {isCompilingCounter ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Compilando Counter-Team...
+              </>
+            ) : (
+              <>
+                <Swords className="h-4 w-4" />
+                {isDynamicGaryCounter
+                  ? 'Compilar Equipos y Entrar al Combate'
+                  : 'Entrar al Combate'}
+              </>
+            )}
           </button>
         </div>
       </div>

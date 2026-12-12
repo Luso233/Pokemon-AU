@@ -3,9 +3,131 @@ import type {
   AISettings,
   BattleDifficultyMode,
   BattleFormat,
+  ResolvedBattleConfig,
 } from '../types/game';
 import { callStructuredLLM, isLiveLLMConfigured } from './aiProvider';
 import { buildShowdownPaste, type ShowdownSetBlock } from './teamBuilderTree';
+
+/** True for ANY battle against Mr. Tutorial / El Pelirrojo (exclusive 0% enemy scouting!). */
+export function isTutorialRivalBattle(config: Pick<ResolvedBattleConfig, 'rivalCharId'>): boolean {
+  return config.rivalCharId === 'assassin';
+}
+
+/** True for Mr. Tutorial's 2nd+ encounters where pressing Compile/Start dynamically generates a counter-team. */
+export function shouldCompileDynamicGaryCounter(
+  config: Pick<ResolvedBattleConfig, 'rivalCharId' | 'chapterId'>
+): boolean {
+  return config.rivalCharId === 'assassin' && config.chapterId !== 'ch1-wyndon-chase';
+}
+
+function getAncestorsOfSpecies(speciesName: string): Set<string> {
+  const ancestors = new Set<string>();
+  let cur = Dex.species.get(speciesName);
+  let guard = 0;
+  while (cur.exists && cur.prevo && guard < 5) {
+    const prev = Dex.species.get(cur.prevo);
+    if (!prev.exists) break;
+    ancestors.add(toID(prev.name));
+    ancestors.add(toID(prev.baseSpecies));
+    cur = prev;
+    guard++;
+  }
+  return ancestors;
+}
+
+export function isRestrictedOrOutOfContextLegendary(speciesName: string): boolean {
+  const sp = Dex.species.get(speciesName);
+  if (!sp.exists) return false;
+  const tags = sp.tags ?? [];
+  return (
+    tags.includes('Restricted Legendary') ||
+    tags.includes('Sub-Legendary') ||
+    tags.includes('Mythical') ||
+    tags.includes('Ultra Beast') ||
+    tags.includes('Paradox')
+  );
+}
+
+/**
+ * Strict anti-hallucination & legality validator for Mr. Tutorial's LLM-generated counter-teams:
+ *  - 6 valid distinct species (no exact duplicates)
+ *  - No ancestor + descendant from the same evolutionary line (e.g. Eevee + Vaporeon or Snorunt + Froslass),
+ *    WHILE ALLOWING distinct branched/convergent evolutions (Vaporeon + Umbreon, Glalie + Froslass, Gardevoir + Gallade)
+ *    AND distinct regional forms (Persian + Persian-Alola, Ninetales + Ninetales-Alola)!
+ *  - No out-of-context Legendaries/Mythicals/UBs/Paradox unless `allowLegendaries` is true
+ *  - Clean `TeamValidator(formatId)` + BST ceiling check
+ */
+export function validateGaryCounterTeamRules(
+  imported: ReturnType<typeof Teams.import>,
+  opts: {
+    formatId: string;
+    bstCeiling: number;
+    allowLegendaries: boolean;
+  }
+): { ok: boolean; reason?: string; totalBst: number } {
+  if (!imported || imported.length !== 6) {
+    return { ok: false, reason: 'Team must contain exactly 6 valid Pokemon sets.', totalBst: 0 };
+  }
+
+  const seenExactIds = new Set<string>();
+  const resolvedSpecs: Array<ReturnType<typeof Dex.species.get>> = [];
+  let totalBst = 0;
+
+  for (const mon of imported) {
+    const sp = Dex.species.get(mon.species);
+    if (!sp.exists) {
+      return { ok: false, reason: `Unknown/hallucinated species: ${mon.species}`, totalBst: 0 };
+    }
+    const exactId = toID(sp.name);
+    if (seenExactIds.has(exactId)) {
+      return { ok: false, reason: `Duplicate species found: ${sp.name}`, totalBst: 0 };
+    }
+    if (!opts.allowLegendaries && isRestrictedOrOutOfContextLegendary(sp.name)) {
+      return { ok: false, reason: `Out-of-context Legendary/Mythical/UB/Paradox not allowed: ${sp.name}`, totalBst: 0 };
+    }
+    seenExactIds.add(exactId);
+    resolvedSpecs.push(sp);
+    totalBst += sp.bst;
+  }
+
+  // Check ancestor/descendant conflicts (allowing distinct regional formes AND distinct branched evos!)
+  for (let i = 0; i < resolvedSpecs.length; i++) {
+    const a = resolvedSpecs[i];
+    const ancA = getAncestorsOfSpecies(a.name);
+    for (let j = i + 1; j < resolvedSpecs.length; j++) {
+      const b = resolvedSpecs[j];
+      // Distinct regional forms of the same base species (e.g. Persian + Persian-Alola) are ALLOWED!
+      if (toID(a.baseSpecies) === toID(b.baseSpecies)) {
+        if ((a.forme || '') !== (b.forme || '')) continue;
+        return { ok: false, reason: `Duplicate base species without distinct regional form: ${a.name} & ${b.name}`, totalBst };
+      }
+      const ancB = getAncestorsOfSpecies(b.name);
+      if (ancA.has(toID(b.name)) || ancB.has(toID(a.name))) {
+        return {
+          ok: false,
+          reason: `Same evolutionary chain ancestor/descendant forbidden: ${a.name} & ${b.name}`,
+          totalBst,
+        };
+      }
+    }
+  }
+
+  if (totalBst > opts.bstCeiling + 60) {
+    return {
+      ok: false,
+      reason: `Total BST ${totalBst} exceeded ceiling ${opts.bstCeiling}.`,
+      totalBst,
+    };
+  }
+
+  const validator = new TeamValidator(opts.formatId);
+  const problems = validator.validateTeam(imported);
+  if (problems && problems.length > 0) {
+    return { ok: false, reason: problems.slice(0, 3).join('; '), totalBst };
+  }
+
+  return { ok: true, totalBst };
+}
 
 /* ============================================================================
  * "GARY HIPERBÓLICO" — TUTORIAL GUY PRE-BATTLE COUNTER-TEAMBUILDER (Bloque 2)
@@ -367,6 +489,7 @@ export async function generateGaryCounterTeam(opts: {
   difficulty: BattleDifficultyMode;
   rivalName?: string;
   aiSettings?: AISettings;
+  allowLegendaries?: boolean;
 }): Promise<GaryCounterBuildResult> {
   const rivalName = opts.rivalName?.trim() || 'Locke';
   const offline = buildOfflineGaryCounterTeam(
@@ -379,19 +502,29 @@ export async function generateGaryCounterTeam(opts: {
     return offline;
   }
 
-  const validator = new TeamValidator(opts.formatId);
+  const playerParsed = Teams.import(opts.playerPaste) ?? [];
+  const playerHasLegendary = playerParsed.some((m) =>
+    isRestrictedOrOutOfContextLegendary(m.species)
+  );
+  const allowLegendaries = Boolean(opts.allowLegendaries || playerHasLegendary);
   let lastError = '';
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const prompt = [
-        `Player team (Showdown Paste):\n${opts.playerPaste}`,
+        `Player team (Showdown Teambuilder Paste):\n${opts.playerPaste}`,
         `Format: ${opts.formatId} (${opts.battleFormat})`,
         `Difficulty: ${opts.difficulty}`,
         `STRICT MAX TOTAL BST FOR YOUR 6 POKEMON: ${offline.bstCeiling} (player BST is ${offline.playerTotalBst}).`,
         `Detected player weaknesses: ${offline.targetedWeaknesses.join(', ') || 'balanced'}.`,
-        lastError ? `Previous attempt failed validation: ${lastError}. Fix it.` : '',
-        'Build a legal 6-Pokemon Showdown Paste counter-team (Level 100, Species Clause) whose sum of base stat totals is <= STRICT MAX TOTAL BST. Include a 1-sentence snarky Spanish quote from rival ' + rivalName + '.',
+        'STRICT ANTI-HALLUCINATION RULES:',
+        '1. Output EXACTLY 6 legal Pokemon sets in standard Pokemon Showdown Teambuilder Paste format (Level 100, legal abilities, legal items, legal 4 moves).',
+        '2. NO duplicate Pokemon, and NO pre-evolution + evolution from the same chain (branched evolutions like Vaporeon+Umbreon or Glalie+Froslass and distinct regional forms like Persian+Persian-Alola ARE allowed).',
+        allowLegendaries
+          ? '3. Legendaries/Paradox are allowed (max 1-2) within the BST ceiling.'
+          : '3. NO Legendaries, NO Mythicals, NO Ultra Beasts, NO Paradox Pokemon (non-legendary competitive Pokemon only!).',
+        lastError ? `Previous attempt failed validation: ${lastError}. Fix every violation.` : '',
+        `Include a 1-sentence snarky Spanish quote from rival ${rivalName} reacting specifically to the player's team.`,
       ]
         .filter(Boolean)
         .join('\n\n');
@@ -402,7 +535,7 @@ export async function generateGaryCounterTeam(opts: {
       }>({
         settings: opts.aiSettings,
         systemInstruction:
-          'You are a competitive Pokemon Showdown counter-teambuilder. Output valid JSON with showdownPaste (6 legal Pokemon sets) and scoutingQuote (short Spanish taunt).',
+          'You are a competitive Pokemon Showdown counter-teambuilder. Output valid JSON with showdownPaste (6 legal Pokemon sets in Showdown export format) and scoutingQuote (short Spanish taunt). Never invent moves, abilities, or items.',
         userPrompt: prompt,
         jsonSchema: GARY_LLM_SCHEMA,
         temperature: 0.35,
@@ -411,37 +544,22 @@ export async function generateGaryCounterTeam(opts: {
 
       const candidatePaste = (res.data.showdownPaste ?? '').trim();
       const imported = Teams.import(candidatePaste);
-      if (!imported || imported.length !== 6) {
-        lastError = 'Team did not contain 6 valid Pokemon sets.';
-        continue;
-      }
-
-      const problems = validator.validateTeam(imported);
-      if (problems && problems.length > 0) {
-        lastError = problems.slice(0, 3).join('; ');
-        continue;
-      }
-
-      const { totalBst } = computePasteTotalBst(candidatePaste);
-      // Allow +60 BST grace margin for LLM rounding, otherwise retry
-      if (totalBst > offline.bstCeiling + 60) {
-        lastError = `Total BST ${totalBst} exceeded ceiling ${offline.bstCeiling}.`;
-        continue;
-      }
-
-      // Check species clause
-      const uniqueIds = new Set(imported.map((m) => toID(m.species)));
-      if (uniqueIds.size < 6) {
-        lastError = 'Duplicate species found.';
+      const check = validateGaryCounterTeamRules(imported, {
+        formatId: opts.formatId,
+        bstCeiling: offline.bstCeiling,
+        allowLegendaries,
+      });
+      if (!check.ok) {
+        lastError = check.reason ?? 'Validation failed.';
         continue;
       }
 
       return {
-        rivalShowdownPaste: candidatePaste,
+        rivalShowdownPaste: Teams.export(imported!).trim(),
         usedLiveLLM: true,
         playerTotalBst: offline.playerTotalBst,
         bstCeiling: offline.bstCeiling,
-        generatedTotalBst: totalBst,
+        generatedTotalBst: check.totalBst,
         scoutingQuote:
           res.data.scoutingQuote?.trim() || offline.scoutingQuote,
         targetedWeaknesses: offline.targetedWeaknesses,

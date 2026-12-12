@@ -7,6 +7,7 @@ import { AISettingsModal } from './components/AISettingsModal';
 import { ArcadeView } from './components/ArcadeView';
 import { BattleArena } from './components/BattleArena';
 import { ChapterSelect } from './components/ChapterSelect';
+import { CharacterPortrait } from './components/CharacterPortrait';
 import { DevModeModal } from './components/DevModeModal';
 import { EpilogueView } from './components/EpilogueView';
 import { HomePage, type NewRunLaunchOptions } from './components/HomePage';
@@ -166,6 +167,12 @@ export default function App() {
     loadAISettings()
   );
   const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [pendingIdentityDraft, setPendingIdentityDraft] = useState<{
+    genderChoice: 'boy' | 'girl' | 'something_else';
+    pronouns: 'el' | 'ella' | 'elle' | 'they';
+    portraitVariant: 'masculine' | 'feminine' | 'androgynous' | 'ditto-silhouette';
+  } | null>(null);
+  const [protagonistNameDraft, setProtagonistNameDraft] = useState('');
   const [suspendedInkState, setSuspendedInkState] = useState<string | null>(
     null
   );
@@ -540,13 +547,20 @@ export default function App() {
           finalConfig.shadowMeta
         );
 
+    const customPlayerName = curProf.displayName?.trim() || 'Príncipe Heredero';
     const hydrated = applyRivalNameToBattleConfig(
       {
         ...finalConfig,
+        playerName:
+          finalConfig.playerName === 'Príncipe Heredero'
+            ? customPlayerName
+            : finalConfig.playerName,
         playerCharId:
           effectiveDiff === 'baby' && finalConfig.playerCharId === 'prince'
             ? 'prince_baby'
-            : finalConfig.playerCharId,
+            : finalConfig.playerCharId === 'prince'
+              ? resolveProtagonistCharId(curProf, effectiveDiff)
+              : finalConfig.playerCharId,
         persistedPartyState: ironmanPersisted,
         isIronmanActive: appliesSurvival && curProf.ironmanMode,
         isNuzlockeActive: appliesSurvival && curProf.nuzlockePermadeath,
@@ -1067,41 +1081,144 @@ export default function App() {
       title: 'El Espejo de la Corona (AZ & Ditto)',
       inkSource: prologueArchivistInk,
     };
+    const previewCharId =
+      pendingIdentityDraft?.portraitVariant === 'feminine'
+        ? 'prince_feminine'
+        : pendingIdentityDraft?.portraitVariant === 'androgynous'
+          ? 'prince_androgynous'
+          : pendingIdentityDraft?.portraitVariant === 'ditto-silhouette'
+            ? 'prince_ditto'
+            : 'prince';
     view = (
-      <VisualNovelView
-        chapter={identityPrologueChapter}
-        vnPacingMode="full"
-        isBabyMode={profile.defaultDifficulty === 'baby' && !profile.devModeEnabled}
-        protagonistCharId={resolveProtagonistCharId(profile, profile.defaultDifficulty)}
-        onExitToChapters={() => setScreen('chapters')}
-        onFinishStory={(flags) => {
-          const genderRaw = String(flags.gender_choice ?? 'boy');
-          const pronounsRaw = String(flags.pronouns ?? 'el');
-          const portraitRaw = String(flags.portrait_variant ?? 'masculine');
-          const next = setProtagonistIdentity(profileRef.current, {
-            genderChoice:
-              genderRaw === 'girl' || genderRaw === 'something_else'
-                ? genderRaw
-                : 'boy',
-            pronouns:
-              pronounsRaw === 'ella' ||
-              pronounsRaw === 'elle' ||
-              pronounsRaw === 'they'
-                ? pronounsRaw
-                : 'el',
-            portraitVariant:
-              portraitRaw === 'feminine' ||
-              portraitRaw === 'androgynous' ||
-              portraitRaw === 'ditto-silhouette'
-                ? portraitRaw
-                : 'masculine',
-            completedIntro: true,
-          });
-          profileRef.current = next;
-          setProfile(next);
-          startChapter(CHAPTERS[0], next.vnPacingMode);
-        }}
-      />
+      <div className="relative">
+        <VisualNovelView
+          chapter={identityPrologueChapter}
+          vnPacingMode="full"
+          isBabyMode={profile.defaultDifficulty === 'baby' && !profile.devModeEnabled}
+          protagonistCharId={resolveProtagonistCharId(profile, profile.defaultDifficulty)}
+          playerDisplayName={profile.displayName}
+          onExitToChapters={() => {
+            setPendingIdentityDraft(null);
+            setScreen('chapters');
+          }}
+          onFinishStory={(flags) => {
+            const genderRaw = String(flags.gender_choice ?? 'boy');
+            const pronounsRaw = String(flags.pronouns ?? 'el');
+            const portraitRaw = String(flags.portrait_variant ?? 'masculine');
+            setPendingIdentityDraft({
+              genderChoice:
+                genderRaw === 'girl' || genderRaw === 'something_else'
+                  ? genderRaw
+                  : 'boy',
+              pronouns:
+                pronounsRaw === 'ella' ||
+                pronounsRaw === 'elle' ||
+                pronounsRaw === 'they'
+                  ? pronounsRaw
+                  : 'el',
+              portraitVariant:
+                portraitRaw === 'feminine' ||
+                portraitRaw === 'androgynous' ||
+                portraitRaw === 'ditto-silhouette'
+                  ? portraitRaw
+                  : 'masculine',
+            });
+            setProtagonistNameDraft(
+              profileRef.current.displayName &&
+                profileRef.current.displayName !== 'Príncipe Heredero'
+                ? profileRef.current.displayName
+                : ''
+            );
+          }}
+        />
+        {pendingIdentityDraft && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md">
+            <div className="w-full max-w-md rounded-3xl border border-amber-400/45 bg-slate-900 p-5 shadow-2xl">
+              <div className="flex items-center gap-3">
+                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-amber-400/50 bg-slate-950">
+                  <CharacterPortrait
+                    charId={previewCharId}
+                    variant="bust"
+                    className="h-full w-full object-cover object-top"
+                  />
+                </div>
+                <div>
+                  <p className="text-[10.5px] font-bold uppercase tracking-wider text-amber-300">
+                    Acta Real · Registro de Identidad
+                  </p>
+                  <h3 className="font-display text-lg font-extrabold text-white">
+                    ¿Cuál es tu nombre?
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Aparecerá en tus diálogos, combates y crónicas de la Corona.
+                  </p>
+                </div>
+              </div>
+              <input
+                type="text"
+                maxLength={24}
+                autoFocus
+                value={protagonistNameDraft}
+                onChange={(e) => setProtagonistNameDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const finalName =
+                      protagonistNameDraft.trim().slice(0, 24) || 'Príncipe Heredero';
+                    const next = {
+                      ...setProtagonistIdentity(profileRef.current, {
+                        ...pendingIdentityDraft,
+                        completedIntro: true,
+                      }),
+                      displayName: finalName,
+                    };
+                    profileRef.current = next;
+                    setProfile(next);
+                    setPendingIdentityDraft(null);
+                    startChapter(CHAPTERS[0], next.vnPacingMode);
+                  }
+                }}
+                placeholder="Ej. Arthur, Gwendolyn, Rowan, Luis..."
+                className="mt-4 w-full rounded-xl border border-amber-400/40 bg-slate-950 px-3.5 py-2.5 text-sm font-bold text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+              />
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {['Arthur', 'Gwendolyn', 'Rowan', 'Aurelia', 'Príncipe Heredero'].map(
+                  (preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setProtagonistNameDraft(preset)}
+                      className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-[11px] font-semibold text-slate-300 transition hover:border-amber-400/60 hover:text-amber-200 cursor-pointer"
+                    >
+                      {preset}
+                    </button>
+                  )
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const finalName =
+                    protagonistNameDraft.trim().slice(0, 24) || 'Príncipe Heredero';
+                  const next = {
+                    ...setProtagonistIdentity(profileRef.current, {
+                      ...pendingIdentityDraft,
+                      completedIntro: true,
+                    }),
+                    displayName: finalName,
+                  };
+                  profileRef.current = next;
+                  setProfile(next);
+                  setPendingIdentityDraft(null);
+                  startChapter(CHAPTERS[0], next.vnPacingMode);
+                }}
+                className="mt-4 w-full rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 py-2.5 text-sm font-extrabold text-slate-950 shadow-lg transition hover:brightness-110 cursor-pointer"
+              >
+                Confirmar Nombre y Comenzar
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     );
   } else if (screen === 'vn') {
     view = (
@@ -1112,6 +1229,7 @@ export default function App() {
         vnPacingMode={profile.vnPacingMode}
         isBabyMode={profile.defaultDifficulty === 'baby' && !profile.devModeEnabled}
         protagonistCharId={resolveProtagonistCharId(profile, profile.defaultDifficulty)}
+        playerDisplayName={profile.displayName}
         onExitToChapters={() => setScreen('chapters')}
         onFinishStory={handleFinishVN}
         onTriggerMidStoryBattle={handleTriggerMidStoryBattle}
@@ -1122,6 +1240,7 @@ export default function App() {
       <TeambuilderBriefing
         config={resolvedConfig}
         profile={profile}
+        aiSettings={aiSettings}
         teamEditPolicy={personalizedActiveChapter.teamEditPolicy}
         teamMode={personalizedActiveChapter.teamMode}
         onReplayVN={() => setScreen('vn')}

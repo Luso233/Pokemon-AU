@@ -17,7 +17,10 @@ import {
   isShopItemUnlockedForProfile,
   SHOP_ITEMS,
 } from '../src/data/economyCatalog';
-import { buildOfflineGaryCounterTeam } from '../src/engine/garyCounterTeambuilder';
+import {
+  buildOfflineGaryCounterTeam,
+  validateGaryCounterTeamRules,
+} from '../src/engine/garyCounterTeambuilder';
 import {
   buildPoketopiaAndCreatorChapters,
   resolveMagpieOrreBattle,
@@ -4268,6 +4271,59 @@ Bold Nature
   if (clodVsEelDecision?.command !== 'move 2') {
     throw new Error(
       `Offline AI Singles Levitate immunity regression! Expected Clodsire to choose Poison Jab (move 2), got ${clodVsEelDecision?.command}`
+    );
+  }
+
+  // Verify Gary anti-hallucination validator:
+  // (a) Rejects ancestor+descendant (Eevee + Vaporeon), (b) Allows branched evos (Glalie + Froslass) & regional forms (Persian + Persian-Alola), (c) Rejects out-of-context Legendary (Mewtwo)!
+  const makeDummySet = (species: string, move = 'Protect') => ({
+    name: species,
+    species,
+    item: '',
+    ability: Dex.species.get(species).abilities['0'] || 'Pressure',
+    moves: [move],
+    nature: 'Serious',
+    gender: '',
+    evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+    ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+    level: 100,
+  });
+  const badChain = validateGaryCounterTeamRules(
+    [
+      makeDummySet('Eevee'),
+      makeDummySet('Vaporeon'),
+      makeDummySet('Arcanine'),
+      makeDummySet('Rotom-Wash'),
+      makeDummySet('Corviknight'),
+      makeDummySet('Garchomp'),
+    ],
+    { formatId: 'gen9doublescustomgame@@@NatDex Mod', bstCeiling: 3600, allowLegendaries: false }
+  );
+  const goodBranchedAndRegional = validateGaryCounterTeamRules(
+    [
+      makeDummySet('Glalie'),
+      makeDummySet('Froslass'),
+      makeDummySet('Persian'),
+      makeDummySet('Persian-Alola'),
+      makeDummySet('Vaporeon'),
+      makeDummySet('Umbreon'),
+    ],
+    { formatId: 'gen9doublescustomgame@@@NatDex Mod', bstCeiling: 3600, allowLegendaries: false }
+  );
+  const badLegendary = validateGaryCounterTeamRules(
+    [
+      makeDummySet('Mewtwo'),
+      makeDummySet('Arcanine'),
+      makeDummySet('Rotom-Wash'),
+      makeDummySet('Corviknight'),
+      makeDummySet('Garchomp'),
+      makeDummySet('Weavile'),
+    ],
+    { formatId: 'gen9doublescustomgame@@@NatDex Mod', bstCeiling: 3800, allowLegendaries: false }
+  );
+  if (badChain.ok || !goodBranchedAndRegional.ok || badLegendary.ok) {
+    throw new Error(
+      `Gary anti-hallucination rules failed: badChain=${badChain.ok}, goodBranchedAndRegional=${goodBranchedAndRegional.ok} (${goodBranchedAndRegional.reason}), badLegendary=${badLegendary.ok}`
     );
   }
   // Every single entry must have valid region, habitat, and BST > 0

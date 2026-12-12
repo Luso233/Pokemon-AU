@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Dex } from '@pkmn/sim';
 import {
   ArrowLeft,
   Brain,
@@ -170,11 +171,23 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [wantZMove, setWantZMove] = useState(false);
   const [pendingTargetMove, setPendingTargetMove] = useState<{
     move: ActiveMoveOption;
-    mode: 'foe' | 'ally';
+    mode: 'foe' | 'ally' | 'both';
     tera: boolean;
     mega: boolean;
     zmove: boolean;
     zMoveName?: string;
+  } | null>(null);
+
+  // Sequential PokéSim-style attack animation & progressive 1-by-1 log playback state
+  const [revealedLogCount, setRevealedLogCount] = useState(0);
+  const [animSpeed, setAnimSpeed] = useState<'normal' | 'fast'>('normal');
+  const [playbackFx, setPlaybackFx] = useState<{
+    id: number;
+    actorName: string;
+    moveName?: string;
+    moveType?: string;
+    fxKind: 'move' | 'damage' | 'heal' | 'boost' | 'faint' | 'switch';
+    bannerText: string;
   } | null>(null);
 
   const startBattle = () => {
@@ -194,6 +207,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setZMoveQueuedInTurn(false);
     setWantZMove(false);
     setPendingTargetMove(null);
+    setRevealedLogCount(0);
+    setPlaybackFx(null);
 
     const ctrl = new ShowdownBattleController(
       config,
@@ -215,6 +230,108 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config]);
+
+  // Step-by-step turn animation & progressive Battle Log playback!
+  const totalLogLen = snapshot?.log.length ?? 0;
+  const isAnimatingTurn = Boolean(snapshot && snapshot.turn >= 1 && revealedLogCount < totalLogLen);
+
+  useEffect(() => {
+    if (!snapshot) return;
+    const len = snapshot.log.length;
+    if (len < revealedLogCount) {
+      setRevealedLogCount(len);
+      return;
+    }
+    if (len === revealedLogCount) {
+      return;
+    }
+    // Initial pre-turn-1 setup entries reveal immediately so battle opens snappily
+    if (snapshot.turn === 0) {
+      setRevealedLogCount(len);
+      return;
+    }
+
+    const nextEntry = snapshot.log[revealedLogCount];
+    const baseDelay =
+      nextEntry.kind === 'move'
+        ? 480
+        : nextEntry.kind === 'faint' || nextEntry.kind === 'switch'
+          ? 420
+          : nextEntry.kind === 'damage' || nextEntry.kind === 'effective' || nextEntry.kind === 'boost'
+            ? 280
+            : 120;
+    const delayMs = animSpeed === 'fast' ? Math.round(baseDelay * 0.45) : baseDelay;
+
+    // Trigger PokéSim-style visual FX for this log step
+    if (nextEntry.kind === 'move') {
+      const m = /^(.+?)\s+usó\s+(.+?)!?$/i.exec(nextEntry.text.trim());
+      const actorName = m ? m[1].trim() : '';
+      const moveName = m ? m[2].replace(/!$/, '').trim() : '';
+      const mvData = moveName ? Dex.moves.get(moveName) : null;
+      const moveType = mvData?.exists ? mvData.type : 'Normal';
+      setPlaybackFx({
+        id: nextEntry.id,
+        actorName,
+        moveName,
+        moveType,
+        fxKind: 'move',
+        bannerText: nextEntry.text,
+      });
+    } else if (nextEntry.kind === 'damage') {
+      const actorMatch = /^(.+?)\s+(perdió|recuperó)/i.exec(nextEntry.text.trim());
+      const isHeal = /recuperó|curó/i.test(nextEntry.text);
+      setPlaybackFx({
+        id: nextEntry.id,
+        actorName: actorMatch ? actorMatch[1].trim() : '',
+        fxKind: isHeal ? 'heal' : 'damage',
+        bannerText: nextEntry.text,
+      });
+    } else if (nextEntry.kind === 'boost') {
+      const actorMatch = /^(.+?)\s+/i.exec(nextEntry.text.trim());
+      setPlaybackFx({
+        id: nextEntry.id,
+        actorName: actorMatch ? actorMatch[1].trim() : '',
+        fxKind: 'boost',
+        bannerText: nextEntry.text,
+      });
+    } else if (nextEntry.kind === 'faint') {
+      const actorMatch = /^¡?(.+?)\s+se debilitó/i.exec(nextEntry.text.trim());
+      setPlaybackFx({
+        id: nextEntry.id,
+        actorName: actorMatch ? actorMatch[1].trim() : '',
+        fxKind: 'faint',
+        bannerText: nextEntry.text,
+      });
+    } else if (nextEntry.kind === 'switch') {
+      setPlaybackFx({
+        id: nextEntry.id,
+        actorName: '',
+        fxKind: 'switch',
+        bannerText: nextEntry.text,
+      });
+    }
+
+    const timer = window.setTimeout(() => {
+      setRevealedLogCount((c) => Math.min(len, c + 1));
+    }, delayMs);
+
+    return () => window.clearTimeout(timer);
+  }, [snapshot, revealedLogCount, animSpeed]);
+
+  // Clear floating playback FX banner shortly after playback catches up
+  useEffect(() => {
+    if (!isAnimatingTurn && playbackFx) {
+      const t = window.setTimeout(() => setPlaybackFx(null), 550);
+      return () => window.clearTimeout(t);
+    }
+  }, [isAnimatingTurn, playbackFx]);
+
+  // Auto-scroll ONLY inside the dedicated Battle Log container on every revealed entry
+  useEffect(() => {
+    if (logContainerRef.current) {
+      logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
+    }
+  }, [revealedLogCount, totalLogLen]);
 
   // Determine active human-controlled side (always 'p1' vs AI; switches between 'p1' and 'p2' in Hotseat)
   const activeSide: 'p1' | 'p2' = useMemo(() => {
@@ -336,6 +453,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setZMoveQueuedInTurn(false);
     setWantZMove(false);
     setPendingTargetMove(null);
+    setRevealedLogCount(0);
+    setPlaybackFx(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestKey]);
 
@@ -441,33 +560,23 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       return;
     }
 
-    if (targetMode === 'ally') {
-      const myActiveRow =
-        activeSide === 'p2' ? snapshot.p2.active : snapshot.p1.active;
-      const reachableAllies = myActiveRow
-        .map((m, idx) => ({ m, idx }))
-        .filter(
-          ({ m, idx }) =>
-            m &&
-            !m.fainted &&
-            !(
-              activeSide === 'p1' &&
-              (config.emptyPlayerSlots?.includes(idx) ||
-                snapshot.emptyPlayerSlots?.includes(idx))
-            ) &&
-            isAllyTargetReachable(snapshot.format, activeIdx, idx)
-        );
+    const myActiveRow =
+      activeSide === 'p2' ? snapshot.p2.active : snapshot.p1.active;
+    const reachableAllies = myActiveRow
+      .map((m, idx) => ({ m, idx }))
+      .filter(
+        ({ m, idx }) =>
+          m &&
+          !m.fainted &&
+          !(
+            activeSide === 'p1' &&
+            (config.emptyPlayerSlots?.includes(idx) ||
+              snapshot.emptyPlayerSlots?.includes(idx))
+          ) &&
+          isAllyTargetReachable(snapshot.format, activeIdx, idx)
+      );
 
-      if (reachableAllies.length === 1) {
-        commitSlotCommand(
-          `move ${move.index} -${reachableAllies[0].idx + 1}${modSuffix}`,
-          undefined,
-          useTera,
-          useMega,
-          useZMove
-        );
-        return;
-      }
+    if (targetMode === 'ally') {
       if (reachableAllies.length === 0) {
         commitSlotCommand(
           `move ${move.index}${modSuffix}`,
@@ -498,7 +607,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           isFoeTargetReachable(snapshot.format, activeIdx, idx, effectiveTarget)
       );
 
-    if (reachableFoes.length === 1) {
+    const canAlsoTargetAlly =
+      (effectiveTarget === 'normal' || effectiveTarget === 'any') &&
+      reachableAllies.length > 0;
+
+    if (reachableFoes.length === 1 && !canAlsoTargetAlly) {
       commitSlotCommand(
         `move ${move.index} +${reachableFoes[0].idx + 1}${modSuffix}`,
         undefined,
@@ -511,7 +624,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     setPendingTargetMove({
       move,
-      mode: 'foe',
+      mode: canAlsoTargetAlly ? 'both' : 'foe',
       tera: useTera,
       mega: useMega,
       zmove: useZMove,
@@ -666,9 +779,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
 
     const cue = snapshot.lastCue;
-    const isHit = cue?.targetSide === side && cue?.targetSlot === slotIdx;
+    const fxActorMatches =
+      Boolean(playbackFx?.actorName) &&
+      (mon.name.toLowerCase() === playbackFx!.actorName.toLowerCase() ||
+        mon.species.toLowerCase() === playbackFx!.actorName.toLowerCase());
+    const isHit =
+      (fxActorMatches && playbackFx?.fxKind === 'damage') ||
+      (!playbackFx && cue?.targetSide === side && cue?.targetSlot === slotIdx);
     const isAttacking =
-      cue?.attackerSide === side && cue?.attackerSlot === slotIdx;
+      (fxActorMatches && playbackFx?.fxKind === 'move') ||
+      (!playbackFx && cue?.attackerSide === side && cue?.attackerSlot === slotIdx);
+    const isHealedFx = fxActorMatches && playbackFx?.fxKind === 'heal';
+    const isBoostFx = fxActorMatches && playbackFx?.fxKind === 'boost';
     const showCallout = isHit && cue?.callout;
 
     return (
@@ -756,8 +878,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           </div>
 
           <div
-            key={`${mon.ident}-${isHit ? cue?.id : 'idle'}`}
-            className={`mt-0.5 flex items-center justify-center ${
+            key={`${mon.ident}-${isHit ? (playbackFx?.id ?? cue?.id) : isAttacking ? playbackFx?.id ?? 'atk' : 'idle'}`}
+            className={`relative mt-0.5 flex items-center justify-center rounded-2xl transition-all ${
               snapshot.format === 'triples'
                 ? 'h-16 w-20 xl:h-20 xl:w-24'
                 : snapshot.format === 'doubles'
@@ -765,12 +887,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   : 'h-24 w-28 xl:h-28 xl:w-32'
             } ${
               isHit
-                ? 'animate-hit-shake'
+                ? 'animate-hit-shake ring-2 ring-rose-400/80 bg-rose-500/20'
                 : isAttacking
-                  ? side === 'p1'
-                    ? 'animate-lunge-right'
-                    : 'animate-lunge-left'
-                  : 'animate-float-slow'
+                  ? `${side === 'p1' ? 'animate-lunge-right' : 'animate-lunge-left'} ring-2 ring-amber-300/85 bg-amber-400/15`
+                  : isHealedFx
+                    ? 'ring-2 ring-emerald-400/85 bg-emerald-500/20'
+                    : isBoostFx
+                      ? 'ring-2 ring-sky-400/85 bg-sky-500/20'
+                      : 'animate-float-slow'
             }`}
           >
             <PokemonSprite
@@ -1859,6 +1983,51 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       Mostrar Mano de {activeTrainerName}
                     </button>
                   </div>
+                ) : isAnimatingTurn ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/35 bg-slate-900/90 px-4 py-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-sm">
+                        {playbackFx?.fxKind === 'heal'
+                          ? '💚'
+                          : playbackFx?.fxKind === 'damage'
+                            ? '💥'
+                            : playbackFx?.fxKind === 'boost'
+                              ? '⬆️'
+                              : playbackFx?.fxKind === 'faint'
+                                ? '💀'
+                                : '⚡'}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          {playbackFx?.moveType && (
+                            <span
+                              className={`rounded border px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${getTypeBadgeClass(
+                                playbackFx.moveType
+                              )}`}
+                            >
+                              {playbackFx.moveType}
+                            </span>
+                          )}
+                          <p className="truncate text-xs font-extrabold text-white">
+                            {playbackFx?.bannerText || 'Ejecutando turno...'}
+                          </p>
+                        </div>
+                        <p className="text-[10px] text-slate-400">
+                          Reproduciendo turno paso a paso ({revealedLogCount}/{totalLogLen})
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRevealedLogCount(totalLogLen);
+                        setPlaybackFx(null);
+                      }}
+                      className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-[11px] font-bold text-amber-200 transition hover:border-amber-400/60 hover:bg-amber-500/15 cursor-pointer"
+                    >
+                      Saltar ⏭
+                    </button>
+                  </div>
                 ) : pendingTargetMove ? (
                   <div>
                     <div className="mb-2 flex items-center justify-between gap-2">
@@ -2031,6 +2200,64 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             </PokemonTooltip>
                           );
                         })}
+                      </div>
+                    )}
+                    {pendingTargetMove.mode === 'both' && (
+                      <div className="mt-2 border-t border-slate-800/80 pt-2">
+                        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                          O elegir a tu Aliado (Heal Pulse / Helping Hand / Combo):
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {(activeSide === 'p2'
+                            ? snapshot.p2.active
+                            : snapshot.p1.active
+                          ).map((ally, idx) => {
+                            if (
+                              !ally ||
+                              ally.fainted ||
+                              (activeSide === 'p1' && isEmptyPlayerSlot(idx)) ||
+                              !isAllyTargetReachable(
+                                snapshot.format,
+                                currentSlot.activeIndex,
+                                idx
+                              )
+                            ) {
+                              return null;
+                            }
+                            return (
+                              <button
+                                key={`both-ally-${ally.ident}-${idx}`}
+                                onClick={() =>
+                                  commitSlotCommand(
+                                    `move ${pendingTargetMove.move.index} -${idx + 1}${
+                                      pendingTargetMove.tera ? ' terastallize' : ''
+                                    }${pendingTargetMove.mega ? ' mega' : ''}${
+                                      pendingTargetMove.zmove ? ' zmove' : ''
+                                    }`,
+                                    undefined,
+                                    pendingTargetMove.tera,
+                                    pendingTargetMove.mega,
+                                    pendingTargetMove.zmove
+                                  )
+                                }
+                                className="flex w-full items-center justify-between rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-3 py-2 text-left transition hover:border-emerald-300 hover:bg-emerald-500/25 cursor-pointer"
+                              >
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <PokemonIcon species={ally.species} className="scale-90" />
+                                  <div className="min-w-0">
+                                    <p className="truncate text-xs font-bold text-white">
+                                      {ally.name}
+                                    </p>
+                                    <p className="truncate text-[10px] text-emerald-200">
+                                      Aliado · {ally.hpPercent}% · Slot {idx + 1}
+                                    </p>
+                                  </div>
+                                </div>
+                                <ChevronRight className="h-4 w-4 shrink-0 text-emerald-300" />
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
                     {snapshot.format === 'triples' &&
@@ -2488,6 +2715,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 Registro de Combate
               </span>
               <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setAnimSpeed((s) => (s === 'normal' ? 'fast' : 'normal'))}
+                  title="Velocidad de animaciones y log paso a paso"
+                  className={`rounded border px-1.5 py-0.5 font-mono-code text-[9px] font-bold transition cursor-pointer ${
+                    animSpeed === 'fast'
+                      ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                      : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400/50'
+                  }`}
+                >
+                  {animSpeed === 'fast' ? '⚡ 2×' : '▶ 1×'}
+                </button>
                 <span className="font-mono-code max-w-[10rem] truncate rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[9px] text-slate-400">
                   {snapshot.formatId}
                 </span>
@@ -2525,7 +2764,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             ref={logContainerRef}
             className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3.5 py-2.5 text-xs"
           >
-            {snapshot.log.map((entry) => {
+            {snapshot.log.slice(0, revealedLogCount).map((entry) => {
               if (entry.kind === 'turn') {
                 return (
                   <div

@@ -33,6 +33,8 @@ interface VisualNovelViewProps {
   isBabyMode?: boolean;
   /** Resolved protagonist sprite variant (`prince`, `prince_feminine`, `prince_androgynous`, `prince_ditto`). */
   protagonistCharId?: CharacterId;
+  /** Custom protagonist name chosen by the player during character creation. */
+  playerDisplayName?: string;
   onExitToChapters: () => void;
   onFinishStory: (flags: StoryFlags) => void;
   onTriggerMidStoryBattle?: (request: MidStoryBattleRequest) => void;
@@ -83,6 +85,7 @@ export const VisualNovelView: React.FC<VisualNovelViewProps> = ({
   vnPacingMode = 'full',
   isBabyMode = false,
   protagonistCharId = 'prince',
+  playerDisplayName,
   onExitToChapters,
   onFinishStory,
   onTriggerMidStoryBattle,
@@ -647,7 +650,11 @@ export const VisualNovelView: React.FC<VisualNovelViewProps> = ({
                                   : 'border border-slate-700 bg-slate-800/90 text-slate-200'
                   }`}
                 >
-                  {line?.speaker ?? 'Narrador'}
+                  {line?.speaker === 'Príncipe Heredero' ||
+                  line?.speaker === 'Princesa Heredera' ||
+                  line?.speaker === 'Heredero Real'
+                    ? playerDisplayName?.trim() || line.speaker
+                    : line?.speaker ?? 'Narrador'}
                 </span>
 
                 <span className="text-[11px] text-slate-400">
