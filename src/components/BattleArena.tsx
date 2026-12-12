@@ -557,10 +557,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setZMoveQueuedInTurn(false);
     setWantZMove(false);
     setPendingTargetMove(null);
-    setRevealedLogCount(0);
-    setVisualSlotState({});
-    setVisualAliveP1(null);
-    setPlaybackFx(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestKey]);
 

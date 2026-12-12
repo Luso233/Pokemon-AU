@@ -105,10 +105,7 @@ class BgmAudioManager {
       this.pendingTrack = trackFile;
     }
 
-    const base =
-      (typeof import.meta !== 'undefined' &&
-        (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL) ||
-      '/';
+    const base = import.meta.env?.BASE_URL || '/';
     const url = `${base}audio/bgm/${trackFile}`;
 
     try {

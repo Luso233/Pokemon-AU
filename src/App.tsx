@@ -174,14 +174,29 @@ export default function App() {
   const [campModalOpen, setCampModalOpen] = useState(false);
   const [imperialPokedexOpen, setImperialPokedexOpen] = useState(false);
   const [audioMuted, setAudioMuted] = useState(() => audioManager.isMuted());
+  const [audioVolume, setAudioVolume] = useState(() => audioManager.getVolume());
 
   useEffect(() => {
-    if (screen === 'vn' || screen === 'battle') {
-      audioManager.playTrack(activeChapter.bgmTrack ?? 'wyndon_theme.mp3');
-    } else if (screen === 'home') {
-      audioManager.playTrack('title_theme.mp3');
+    return audioManager.subscribe(() => {
+      setAudioMuted(audioManager.isMuted());
+      setAudioVolume(audioManager.getVolume());
+    });
+  }, []);
+
+  // Placeholder BGM (Rat-Man Theme) looped seamlessly across Home, Chapter Select, Teambuilder, VN & Battles
+  useEffect(() => {
+    if (
+      screen === 'home' ||
+      screen === 'chapters' ||
+      screen === 'teambuilder' ||
+      screen === 'battle' ||
+      screen === 'vn' ||
+      screen === 'arcade' ||
+      screen === 'versus'
+    ) {
+      audioManager.playTrack('rat_man_theme.mp3');
     }
-  }, [screen, activeChapter.bgmTrack]);
+  }, [screen]);
   const [recentSocialLinkAlerts, setRecentSocialLinkAlerts] = useState<
     Array<{ npcId: string; npcName: string; regionName: string }>
   >([]);
@@ -1451,16 +1466,32 @@ export default function App() {
         >
           ⚙️ Ajustes
         </button>
-        {(screen === 'home' || screen === 'chapters') && (
+        <div className="flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-950/90 px-2.5 py-1 shadow-lg backdrop-blur">
           <button
             type="button"
-            onClick={() => setAudioMuted(audioManager.toggleMute())}
-            title={audioMuted ? 'Activar música (public/audio/bgm/)' : 'Silenciar música'}
-            className="rounded-full border border-slate-700/80 bg-slate-950/90 px-2.5 py-1.5 text-xs font-bold text-slate-200 shadow-lg backdrop-blur transition hover:border-amber-400/50 cursor-pointer"
+            onClick={() => audioManager.toggleMute()}
+            title={audioMuted ? 'Activar música' : 'Silenciar música'}
+            className="text-xs font-bold text-slate-200 transition hover:text-amber-300 cursor-pointer"
           >
-            {audioMuted ? '🔇' : '🔊'}
+            {audioMuted || audioVolume === 0 ? '🔇' : '🔊'}
           </button>
-        )}
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={audioMuted ? 0 : Math.round(audioVolume * 100)}
+            onChange={(e) => {
+              const v = Number(e.target.value) / 100;
+              audioManager.setVolume(v);
+              if (v > 0 && audioMuted) {
+                audioManager.toggleMute();
+              }
+            }}
+            aria-label="Volumen de música"
+            title={`Volumen: ${audioMuted ? '0' : Math.round(audioVolume * 100)}%`}
+            className="h-1.5 w-16 cursor-pointer accent-amber-400"
+          />
+        </div>
       </div>
     </>
   );
